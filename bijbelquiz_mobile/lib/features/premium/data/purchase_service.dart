@@ -196,7 +196,14 @@ class RevenueCatPurchases implements PurchasesGateway {
     if (offeringId != null && requested == null) {
       _log('Offering "$offeringId" not found; using the current one.');
     }
-    final current = requested ?? offerings.current;
+    // A test offering can exist without products for this store (BijbelQuiz
+    // has no Play products for the test arms) or before Apple has approved
+    // them; an empty paywall is worse than the control prices.
+    final usable = requested != null && requested.availablePackages.isNotEmpty;
+    if (requested != null && !usable) {
+      _log('Offering "$offeringId" has no packages here; using the current one.');
+    }
+    final current = usable ? requested : offerings.current;
     if (current == null) {
       _log('No current offering. Mark one as current in RevenueCat.');
       return const <PlanOffer>[];
