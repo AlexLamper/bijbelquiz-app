@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/present/auth_controller.dart' show hasSessionProvider;
 import '../../profile/present/profile_provider.dart';
 import '../data/premium_server.dart';
+import '../data/price_test.dart';
 import '../data/purchase_service.dart';
 import '../data/trial_reminder.dart';
 
@@ -180,7 +181,16 @@ class PremiumController extends Notifier<PremiumState> {
   Future<void> loadOffers() async {
     _set(state.copyWith(offersStatus: OffersStatus.loading));
     try {
-      final offers = await _store.loadOffers();
+      // The price test picks the offering (price_test.dart); any failure
+      // there is "no test", never "no paywall".
+      String? offeringId;
+      try {
+        offeringId =
+            (await ref.read(priceTestSourceProvider).current()).offering;
+      } catch (error) {
+        _log('Price test unavailable: $error');
+      }
+      final offers = await _store.loadOffers(offeringId: offeringId);
       _set(
         state.copyWith(
           offers: offers,
@@ -466,6 +476,16 @@ class PremiumController extends Notifier<PremiumState> {
     }
     // Not awaited: signing in must not wait for store propagation.
     unawaited(_confirmWithServer(storeActive: state.customer.premiumActive));
+    // The account may already have a price-test arm (from the website);
+    // asking again also stores this install's arm on a new account.
+    _resetPriceTest();
+    unawaited(loadOffers());
+  }
+
+  void _resetPriceTest() {
+    try {
+      ref.read(priceTestSourceProvider).reset();
+    } catch (_) {}
   }
 
   /// Signed out: back to an anonymous RevenueCat id, and forget the previous
@@ -485,6 +505,7 @@ class PremiumController extends Notifier<PremiumState> {
       ),
     );
     unawaited(ref.read(trialReminderProvider).sync(customer));
+    _resetPriceTest();
   }
 
   void clearStatus() => _set(state.copyWith(status: PurchaseStatus.idle));

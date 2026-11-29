@@ -7,6 +7,7 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 
 import 'package:bijbelquiz_mobile/features/auth/present/auth_controller.dart';
 import 'package:bijbelquiz_mobile/features/premium/data/premium_server.dart';
+import 'package:bijbelquiz_mobile/features/premium/data/price_test.dart';
 import 'package:bijbelquiz_mobile/features/premium/data/purchase_service.dart';
 import 'package:bijbelquiz_mobile/features/premium/data/trial_reminder.dart';
 import 'package:bijbelquiz_mobile/features/premium/present/premium_controller.dart';
@@ -58,8 +59,11 @@ class FakeGateway implements PurchasesGateway {
   int logOuts = 0;
   void Function(StoreCustomer)? listener;
 
+  final requestedOfferings = <String?>[];
+
   @override
-  Future<List<PlanOffer>> loadOffers() async {
+  Future<List<PlanOffer>> loadOffers({String? offeringId}) async {
+    requestedOfferings.add(offeringId);
     if (offersError != null) throw offersError!;
     return offers;
   }
@@ -107,6 +111,21 @@ class FakeGateway implements PurchasesGateway {
   }
 }
 
+class FakePriceTest implements PriceTestSource {
+  PriceTestArm arm = PriceTestArm.none;
+  Object? error;
+  int resets = 0;
+
+  @override
+  Future<PriceTestArm> current() async {
+    if (error != null) throw error!;
+    return arm;
+  }
+
+  @override
+  void reset() => resets++;
+}
+
 class FakeServer implements PremiumServer {
   /// Answers in order; the last one repeats.
   List<ServerPremium?> answers = [const ServerPremium(isPremium: false)];
@@ -140,6 +159,7 @@ class Harness {
         premiumServerProvider.overrideWithValue(server),
         trialReminderProvider.overrideWithValue(reminder),
         hasSessionProvider.overrideWith((ref) async => signedIn),
+        priceTestSourceProvider.overrideWithValue(priceTest),
       ],
     );
   }
@@ -147,6 +167,7 @@ class Harness {
   final gateway = FakeGateway();
   final server = FakeServer();
   final reminder = FakeReminder();
+  final priceTest = FakePriceTest();
   late final ProviderContainer container;
 
   PremiumController get controller =>
@@ -392,6 +413,27 @@ void main() {
         expect(h.state.offersStatus, OffersStatus.ready);
       },
     );
+
+    test('the price test picks the offering', () async {
+      final h = Harness();
+      h.priceTest.arm = const PriceTestArm(
+        test: 'bq-prijs-1',
+        arm: 'laag',
+        offering: 'prijs_laag',
+        running: true,
+      );
+      await h.start();
+      expect(h.gateway.requestedOfferings.last, 'prijs_laag');
+      expect(h.state.offersStatus, OffersStatus.ready);
+    });
+
+    test('a failing price test still loads the current offering', () async {
+      final h = Harness();
+      h.priceTest.error = Exception('offline');
+      await h.start();
+      expect(h.gateway.requestedOfferings.last, isNull);
+      expect(h.state.offersStatus, OffersStatus.ready);
+    });
 
     test(
       'buying the yearly trial: Premium, server synced, reminder asked',

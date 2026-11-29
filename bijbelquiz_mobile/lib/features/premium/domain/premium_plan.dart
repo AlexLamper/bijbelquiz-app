@@ -82,6 +82,10 @@ PremiumPlan? planForPackage({
   for (final plan in PremiumPlan.values) {
     if (product == plan.productId) return plan;
   }
+  // Price-test products carry an arm suffix (`bijbelquiz_premium_monthly_laag`).
+  for (final plan in PremiumPlan.values) {
+    if (product.startsWith('${plan.productId}_')) return plan;
+  }
   return null;
 }
 

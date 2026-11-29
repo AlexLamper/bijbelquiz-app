@@ -92,13 +92,34 @@ class Analytics {
   String? _anonymousId;
   bool _disposed = false;
 
+  /// Events that carry the price-test arm (`price-test.ts` on the server),
+  /// so /beheer/prijstest can split every paywall by the price it showed.
+  static const Set<String> priceTestEvents = {
+    AnalyticsEvents.paywallShown,
+    AnalyticsEvents.paywallDismissed,
+    AnalyticsEvents.purchaseCompleted,
+    AnalyticsEvents.trialStarted,
+    AnalyticsEvents.trialConverted,
+  };
+
+  /// `{priceTest, arm}` while the price test runs in the app; set by
+  /// `PriceTestRepository`. Null: not in a test, nothing is added.
+  Map<String, Object?>? _priceTestProps;
+
+  void setPriceTest(Map<String, Object?>? props) {
+    _priceTestProps = props;
+  }
+
   /// Records one event. Returns immediately; the network happens later.
   void track(String name, {Map<String, Object?> props = const {}}) {
     if (_disposed) return;
 
+    final test = _priceTestProps;
     _queue.add({
       'name': name,
-      'props': props,
+      'props': test != null && priceTestEvents.contains(name)
+          ? {...props, ...test}
+          : props,
       'occurredAt': DateTime.now().millisecondsSinceEpoch,
     });
 
@@ -134,6 +155,10 @@ class Analytics {
       // the user battery to recover data nobody will miss.
     }
   }
+
+  /// The install id, for the price test: a guest is assigned by it, and keeps
+  /// that arm after signing up.
+  Future<String> installId() => _anonymousIdentifier();
 
   /// Stable per install, so events fired before sign-in still connect to the
   /// account that appears later. Random, local, and gone when the app is.

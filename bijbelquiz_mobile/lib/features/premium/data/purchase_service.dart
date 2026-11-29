@@ -16,7 +16,11 @@ abstract class PurchasesGateway {
   /// The plans in the current offering, in paywall order (yearly, monthly,
   /// lifetime), with the store's prices and only the trials this buyer can
   /// still get.
-  Future<List<PlanOffer>> loadOffers();
+  ///
+  /// [offeringId] picks another offering (the price test, see
+  /// `price_test.dart`); when RevenueCat does not have it, the current
+  /// offering is used.
+  Future<List<PlanOffer>> loadOffers({String? offeringId});
 
   Future<StoreCustomer> customer();
 
@@ -186,9 +190,13 @@ class RevenueCatPurchases implements PurchasesGateway {
   }
 
   @override
-  Future<List<PlanOffer>> loadOffers() => _guard(() async {
+  Future<List<PlanOffer>> loadOffers({String? offeringId}) => _guard(() async {
     final offerings = await Purchases.getOfferings();
-    final current = offerings.current;
+    final requested = offeringId == null ? null : offerings.all[offeringId];
+    if (offeringId != null && requested == null) {
+      _log('Offering "$offeringId" not found; using the current one.');
+    }
+    final current = requested ?? offerings.current;
     if (current == null) {
       _log('No current offering. Mark one as current in RevenueCat.');
       return const <PlanOffer>[];
