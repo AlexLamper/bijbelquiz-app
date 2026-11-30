@@ -1,0 +1,32 @@
+name: App Store - check status / submit for review
+
+# Runs only on pushes to this side branch, never on main.
+on:
+  push:
+    branches:
+      - asc-submit-review
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet pyjwt cryptography
+      - name: Check / submit
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          BUNDLE_ID: com.bijbelquiz.app
+          MODE: submit
+          TARGET_VERSION: "2.0.5"
+          WHATS_NEW_NL: |-
+            - Verbeteringen aan de Premium-pagina
+            - Verbeteringen en bugfixes
+          WHATS_NEW_EN: |-
+            - Improvements to the Premium page
+            - Improvements and bug fixes
+        run: python .github/workflows/scripts/submit_review.py
