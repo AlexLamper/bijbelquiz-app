@@ -323,7 +323,9 @@ jobs:
           ALTOOL_EXIT=${PIPESTATUS[0]}
           set -e
 
-          if [ "$ALTOOL_EXIT" -ne 0 ] || grep -qiE "UPLOAD FAILED|Failed to upload package|ERROR:" "$UPLOAD_LOG"; then
+          # Xcode 27's altool logs internal "ERROR:" debug lines even on a good
+          # upload, so trust its own verdict instead of any "ERROR:" text.
+          if [ "$ALTOOL_EXIT" -ne 0 ] || grep -qiE "UPLOAD FAILED|Failed to upload package" "$UPLOAD_LOG" || ! grep -q "UPLOAD SUCCEEDED" "$UPLOAD_LOG"; then
             REASON=$(awk -F'"' '/description/ {print $(NF-1)}' "$UPLOAD_LOG" | sort -u | head -5)
             echo "::error::TestFlight upload failed as $BUILD_NAME ($BUILD_NUMBER)."
             if [ -n "${REASON:-}" ]; then
