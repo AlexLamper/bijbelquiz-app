@@ -624,11 +624,11 @@ class AppLocalizationsNl extends AppLocalizations {
       'Voorbeeld: een quizvraag met het goede antwoord, een duel tegen Lotte, XP en een reeks';
 
   @override
-  String get onboardingSampleRef => 'JOHANNES 6';
-
-  @override
   String get onboardingSampleQuestion =>
       'Hoeveel broden had de jongen bij zich?';
+
+  @override
+  String get onboardingSampleRef => 'JOHANNES 6';
 
   @override
   String get onboardingSampleStreak => '6 dagen op rij';

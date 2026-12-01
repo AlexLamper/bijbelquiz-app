@@ -47,7 +47,7 @@ dependencies:
   cached_network_image: ^3.4.1
   flutter_svg: ^2.2.3
   google_sign_in_web: ^1.1.0
-  purchases_flutter: ^8.7.3
+  purchases_flutter: ^12.1.0
   url_launcher: ^6.3.2
   # Native share sheet for room invitations: on a phone that is one tap into
   # WhatsApp, which is where these groups actually organise themselves.

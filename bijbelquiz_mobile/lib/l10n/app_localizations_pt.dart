@@ -623,10 +623,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Exemplo: uma pergunta com a resposta certa, um duelo contra Sara, XP e uma sequência';
 
   @override
-  String get onboardingSampleRef => 'JOÃO 6';
+  String get onboardingSampleQuestion => 'Quantos pães o menino tinha?';
 
   @override
-  String get onboardingSampleQuestion => 'Quantos pães o menino tinha?';
+  String get onboardingSampleRef => 'JOÃO 6';
 
   @override
   String get onboardingSampleStreak => '6 dias seguidos';

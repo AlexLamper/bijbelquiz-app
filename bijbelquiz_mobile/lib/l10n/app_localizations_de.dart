@@ -627,11 +627,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Beispiel: eine Quizfrage mit der richtigen Antwort, ein Duell gegen Sarah, XP und eine Serie';
 
   @override
-  String get onboardingSampleRef => 'JOHANNES 6';
-
-  @override
   String get onboardingSampleQuestion =>
       'Wie viele Brote hatte der Junge bei sich?';
+
+  @override
+  String get onboardingSampleRef => 'JOHANNES 6';
 
   @override
   String get onboardingSampleStreak => '6 Tage am Stück';

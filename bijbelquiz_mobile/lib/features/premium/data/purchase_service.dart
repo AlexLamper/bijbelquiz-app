@@ -228,7 +228,7 @@ class RevenueCatPurchases implements PurchasesGateway {
     final pkg = offer.handle;
     if (pkg is! Package) return purchasePlan(offer.plan);
     _log('Purchasing ${pkg.identifier} (${pkg.storeProduct.identifier})');
-    return storeCustomerFrom(await Purchases.purchasePackage(pkg));
+    return storeCustomerFrom((await Purchases.purchasePackage(pkg)).customerInfo);
   });
 
   @override
@@ -249,7 +249,7 @@ class RevenueCatPurchases implements PurchasesGateway {
       );
     }
     return storeCustomerFrom(
-      await Purchases.purchaseStoreProduct(products.first),
+      (await Purchases.purchaseStoreProduct(products.first)).customerInfo,
     );
   });
 

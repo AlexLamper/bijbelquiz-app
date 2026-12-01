@@ -620,11 +620,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Example: a quiz question with the right answer, a duel against Sarah, XP and a streak';
 
   @override
-  String get onboardingSampleRef => 'JOHN 6';
-
-  @override
   String get onboardingSampleQuestion =>
       'How many loaves did the boy have with him?';
+
+  @override
+  String get onboardingSampleRef => 'JOHN 6';
 
   @override
   String get onboardingSampleStreak => '6 days in a row';
