@@ -246,7 +246,55 @@ jobs:
             echo "::error::No IPA file produced."
             exit 1
           fi
+          IPA_PATH="$(cd "$(dirname "$IPA_PATH")" && pwd)/$(basename "$IPA_PATH")"
           echo "Exported $IPA_PATH"
+
+          # The archive is built unsigned, so exportArchive has no entitlements
+          # of the app to carry over. Without com.apple.developer.applesignin in
+          # the signature Sign in with Apple fails on device with error 1000.
+          # Check the exported app and, if anything is missing, sign it again
+          # with the entitlements this app needs (Runner.entitlements plus the
+          # ones App Store distribution requires), then re-zip the IPA.
+          WORK="$RUNNER_TEMP/ipa_check"
+          rm -rf "$WORK" && mkdir -p "$WORK"
+          (cd "$WORK" && unzip -q "$IPA_PATH")
+          APP_PATH=$(find "$WORK/Payload" -maxdepth 1 -name "*.app" | head -1)
+          CUR="$RUNNER_TEMP/current.entitlements"
+          codesign -d --entitlements - --xml "$APP_PATH" > "$CUR" 2>/dev/null || true
+          echo "Entitlements in the exported app:"
+          plutil -p "$CUR" || true
+
+          if /usr/libexec/PlistBuddy -c "Print :com.apple.developer.applesignin" "$CUR" >/dev/null 2>&1; then
+            echo "Sign in with Apple entitlement present."
+          else
+            echo "::warning::Exported app lacks Sign in with Apple; re-signing with explicit entitlements."
+            ENT="$RUNNER_TEMP/resign.entitlements"
+            cp Runner/Runner.entitlements "$ENT"
+            /usr/libexec/PlistBuddy -c "Add :application-identifier string ${TEAM_ID}.${APP_BUNDLE_ID}" "$ENT"
+            /usr/libexec/PlistBuddy -c "Add :com.apple.developer.team-identifier string ${TEAM_ID}" "$ENT"
+            /usr/libexec/PlistBuddy -c "Add :beta-reports-active bool true" "$ENT"
+            /usr/libexec/PlistBuddy -c "Add :get-task-allow bool false" "$ENT"
+            /usr/libexec/PlistBuddy -c "Add :keychain-access-groups array" "$ENT"
+            /usr/libexec/PlistBuddy -c "Add :keychain-access-groups:0 string ${TEAM_ID}.${APP_BUNDLE_ID}" "$ENT"
+            plutil -p "$ENT"
+
+            IDENTITY=$(security find-identity -v -p codesigning | awk '/Apple Distribution/ {print $2; exit}')
+            if [ -z "${IDENTITY:-}" ]; then
+              echo "::error::No Apple Distribution identity in the keychain to re-sign with."
+              exit 1
+            fi
+            cp ~/Library/MobileDevice/Provisioning\ Profiles/build_pp.mobileprovision "$APP_PATH/embedded.mobileprovision"
+            codesign -f -s "$IDENTITY" --entitlements "$ENT" --generate-entitlement-der "$APP_PATH"
+
+            rm -f "$IPA_PATH"
+            (cd "$WORK" && zip -qry "$IPA_PATH" Payload $(ls -d SwiftSupport Symbols 2>/dev/null))
+            codesign -d --entitlements - --xml "$APP_PATH" > "$CUR" 2>/dev/null
+            if ! /usr/libexec/PlistBuddy -c "Print :com.apple.developer.applesignin" "$CUR" >/dev/null 2>&1; then
+              echo "::error::Re-signed app still lacks Sign in with Apple."
+              exit 1
+            fi
+            echo "Re-signed; Sign in with Apple entitlement now present."
+          fi
 
       - name: Upload IPA to TestFlight
         env:

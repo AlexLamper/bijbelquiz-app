@@ -325,9 +325,9 @@ class _MiniQuizCard extends StatelessWidget {
               color: AppTheme.lapisTint,
               borderRadius: BorderRadius.circular(AppTheme.radiusPill),
             ),
-            child: const Text(
-              'JOHANNES 6',
-              style: TextStyle(
+            child: Text(
+              tr.onboardingSampleRef,
+              style: const TextStyle(
                 fontFamily: AppTheme.sansFontName,
                 fontSize: 11,
                 fontWeight: FontWeight.w800,

@@ -621,6 +621,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Exemple : une question avec la bonne réponse, un duel contre Sarah, de l\'XP et une série';
 
   @override
+  String get onboardingSampleRef => 'JEAN 6';
+
+  @override
   String get onboardingSampleQuestion =>
       'Combien de pains le garçon avait-il ?';
 

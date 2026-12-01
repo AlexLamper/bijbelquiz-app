@@ -1192,6 +1192,12 @@ abstract class AppLocalizations {
   /// **'Voorbeeld: een quizvraag met het goede antwoord, een duel tegen Lotte, XP en een reeks'**
   String get onboardingPreviewA11y;
 
+  /// No description provided for @onboardingSampleRef.
+  ///
+  /// In nl, this message translates to:
+  /// **'JOHANNES 6'**
+  String get onboardingSampleRef;
+
   /// No description provided for @onboardingSampleQuestion.
   ///
   /// In nl, this message translates to:
