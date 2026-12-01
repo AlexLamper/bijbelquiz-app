@@ -39,7 +39,8 @@ concurrency:
 jobs:
   build-and-upload-ios:
     name: Build Bible Quizzes IPA and upload to TestFlight
-    runs-on: macos-latest
+    # Xcode 27 (iOS 27 SDK): App Store Connect requires it for uploads from April 2027.
+    runs-on: xcode-27
 
     steps:
       - name: Checkout repository
