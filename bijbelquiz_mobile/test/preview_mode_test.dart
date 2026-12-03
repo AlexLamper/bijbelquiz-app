@@ -40,7 +40,7 @@ void main() {
       await tester.pump();
     }
     expect(tester.takeException(), isNull);
-    expect(find.text('Kies een onderwerp'), findsOneWidget);
+    expect(find.text('Kies een onderwerp'), findsNothing);
   });
 
   testWidgets('preview scope serves canned data to the leaderboard', (

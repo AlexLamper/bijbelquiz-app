@@ -13,7 +13,6 @@ import '../../profile/data/profile_model.dart';
 import '../../profile/present/profile_provider.dart';
 import '../../quiz/data/quiz_of_the_day.dart';
 import '../../quiz/data/quiz_repository.dart';
-import '../../quiz/domain/category.dart';
 import '../../quiz/domain/quiz.dart';
 import '../../quiz/present/library_category_request.dart';
 import '../../quiz/present/library_screen.dart';
@@ -53,8 +52,6 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider).asData?.value;
-    final categories =
-        ref.watch(categoriesProvider).asData?.value ?? const <Category>[];
     final quizOfTheDayAsync = ref.watch(quizOfTheDayProvider);
     final season = ref.watch(currentSeasonProvider).asData?.value;
     final isPremiumUser = profile?.isPremium ?? false;
@@ -129,19 +126,7 @@ class HomeScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(0, 16, 0, 32),
             children: [
               gutter(_HomeHeader(profile: signedIn ? profile : null)),
-              const SizedBox(height: 20),
-              gutter(
-                _TopCards(
-                  daily: daily,
-                  level: levelProfile == null
-                      ? null
-                      : _LevelCard(profile: levelProfile),
-                ),
-              ),
-              if (!signedIn) ...[
-                const SizedBox(height: 20),
-                gutter(const _GuestCard()),
-              ] else if (recent.isNotEmpty) ...[
+              if (signedIn && recent.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 gutter(
                   BqSectionHeader(
@@ -168,23 +153,21 @@ class HomeScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 22),
               ],
-              const SizedBox(height: 22),
+              if (!(signedIn && recent.isNotEmpty)) const SizedBox(height: 20),
               gutter(
-                const Text('Kies een onderwerp', style: AppTheme.displaySmall),
-              ),
-              const SizedBox(height: 10),
-              gutter(
-                _TopicRow(
-                  onOpen: (topic) {
-                    final match = topic.matchCategory(categories);
-                    ref
-                        .read(libraryCategoryRequestProvider.notifier)
-                        .request(match?.id ?? 'all');
-                    context.go('/quizzes');
-                  },
+                _TopCards(
+                  daily: daily,
+                  level: levelProfile == null
+                      ? null
+                      : _LevelCard(profile: levelProfile),
                 ),
               ),
+              if (!signedIn) ...[
+                const SizedBox(height: 20),
+                gutter(const _GuestCard()),
+              ],
               if (popular.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 gutter(
@@ -1089,159 +1072,6 @@ class _ContinueCard extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Kies een onderwerp
-// ---------------------------------------------------------------------------
-
-class _Topic {
-  const _Topic({
-    required this.title,
-    required this.subtitle,
-    required this.circle,
-    required this.svg,
-    required this.keyword,
-  });
-
-  final String title;
-  final String subtitle;
-  final Color circle;
-  final String svg;
-
-  /// Matched against the category names and slugs the API returns.
-  final String keyword;
-
-  Category? matchCategory(List<Category> categories) {
-    for (final c in categories) {
-      if (c.name.toLowerCase().contains(keyword) ||
-          c.slug.toLowerCase().contains(keyword)) {
-        return c;
-      }
-    }
-    return null;
-  }
-}
-
-/// Only the two testaments: they are the only topics with quizzes behind them.
-const List<_Topic> _topics = [
-  _Topic(
-    title: 'Oude Testament',
-    subtitle: '39 boeken',
-    circle: Color(0xFFDCE9DF),
-    keyword: 'oude',
-    svg:
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 60V24a12 12 0 0 1 24 0v36z" fill="#D8D2C4" stroke="#6F6758" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 60V24a12 12 0 0 1 24 0v36z" fill="#E6E1D5" stroke="#6F6758" stroke-width="2.5" stroke-linejoin="round"/><path d="M14 29h12M14 35h12M14 41h12M14 47h8M38 29h12M38 35h12M38 41h12M38 47h8" stroke="#8E8676" stroke-width="2.2" stroke-linecap="round"/></svg>',
-  ),
-  _Topic(
-    title: 'Nieuwe Testament',
-    subtitle: '27 boeken',
-    circle: Color(0xFFDCE4F3),
-    keyword: 'nieuwe',
-    svg:
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="42" cy="22" r="15" fill="#F3D27A"/><path d="M0 64Q30 44 64 58V64Z" fill="#B9C7E3"/><path d="M28 8h8v13h11v8H36v31h-8V29H17v-8h11z" fill="#35548C" stroke="#263E69" stroke-width="2" stroke-linejoin="round"/></svg>',
-  ),
-];
-
-/// Two slim pill tiles side by side.
-class _TopicRow extends StatelessWidget {
-  const _TopicRow({required this.onOpen});
-
-  final ValueChanged<_Topic> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < _topics.length; i++) ...[
-            if (i > 0) const SizedBox(width: 10),
-            Expanded(
-              child: _TopicTile(
-                topic: _topics[i],
-                onTap: () => onOpen(_topics[i]),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _TopicTile extends StatelessWidget {
-  const _TopicTile({required this.topic, required this.onTap});
-
-  final _Topic topic;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      onTap: onTap,
-      label: '${topic.title}, ${topic.subtitle}',
-      excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
-        child: BqCard(
-          radius: 18,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          onTap: onTap,
-          child: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: topic.circle,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: SvgPicture.string(topic.svg, width: 26, height: 26),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Two lines at most: with large system text the title
-                    // clips instead of overflowing the pill.
-                    Text(
-                      topic.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: AppTheme.sansFontName,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        height: 17 / 14,
-                        color: AppTheme.ink,
-                      ),
-                    ),
-                    Text(
-                      topic.subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: AppTheme.sansFontName,
-                        fontSize: 12,
-                        height: 1.2,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.inkMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
