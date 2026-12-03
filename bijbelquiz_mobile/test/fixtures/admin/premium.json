@@ -1,0 +1,354 @@
+{
+  "generatedAt": "2026-12-03T10:22:30.840Z",
+  "totalAccounts": 142,
+  "internalExcluded": 2,
+  "realAccounts": 140,
+  "withPremium": 24,
+  "withoutPremium": 116,
+  "paying": 18,
+  "subscriptions": 13,
+  "byKind": {
+    "total": 24,
+    "trial": {
+      "total": 4,
+      "renews": 3,
+      "cancelled": 1
+    },
+    "paid": {
+      "total": 9,
+      "yearly": 5,
+      "monthly": 3,
+      "other": 1,
+      "cancelled": 2
+    },
+    "lifetime": 9,
+    "group": 1,
+    "manual": 1,
+    "byChannel": {
+      "website": {
+        "total": 11,
+        "paying": 10
+      },
+      "app_store": {
+        "total": 7,
+        "paying": 5
+      },
+      "play_store": {
+        "total": 3,
+        "paying": 3
+      },
+      "app": {
+        "total": 0,
+        "paying": 0
+      },
+      "geen": {
+        "total": 2,
+        "paying": 0
+      },
+      "onbekend": {
+        "total": 1,
+        "paying": 0
+      }
+    }
+  },
+  "filter": "all",
+  "page": 1,
+  "pageSize": 6,
+  "total": 24,
+  "pages": 4,
+  "users": [
+    {
+      "id": "6b114123d380cceea68e7356",
+      "name": "Sanne",
+      "email": "sanne@voorbeeld.nl",
+      "createdAt": "2026-10-24T10:14:59.000Z",
+      "signupPlatform": "web-desktop",
+      "signupPlatformDerived": false,
+      "signupMethod": "email",
+      "lastActiveAt": "2026-12-02T18:04:00.000Z",
+      "lastSeenPlatform": "web-desktop",
+      "premium": {
+        "active": true,
+        "source": "lifetime",
+        "sources": [
+          "lifetime"
+        ],
+        "until": null,
+        "status": {
+          "kind": "lifetime",
+          "label": "Levenslang",
+          "channel": "website",
+          "plan": "lifetime",
+          "renews": null,
+          "endsAt": null,
+          "nextCharge": null,
+          "summary": "Levenslang Premium, eenmalig gekocht. Totaal betaald: € 74,99, laatst € 74,99 op 24 okt 2026."
+        },
+        "paid": {
+          "count": 1,
+          "totalCents": 7499,
+          "lastAt": "2026-10-24T10:15:00.000Z",
+          "lastAmount": 7499,
+          "lastCurrency": "eur",
+          "lastPlan": "lifetime",
+          "store": false,
+          "stripe": true,
+          "lastAmountByPlan": {
+            "lifetime": {
+              "amount": 7499,
+              "currency": "eur"
+            }
+          }
+        }
+      },
+      "quizzesPlayed": 12,
+      "xp": 1840,
+      "level": 5,
+      "role": "user",
+      "isInternal": false
+    },
+    {
+      "id": "6b114123d380cceea68e7357",
+      "name": "Lotte",
+      "email": "lotte@voorbeeld.nl",
+      "createdAt": "2026-10-24T10:14:59.000Z",
+      "signupPlatform": "web-mobile",
+      "signupPlatformDerived": false,
+      "signupMethod": "email",
+      "lastActiveAt": "2026-12-02T18:04:00.000Z",
+      "lastSeenPlatform": "web-mobile",
+      "premium": {
+        "active": true,
+        "source": "stripe",
+        "sources": [
+          "stripe"
+        ],
+        "until": "2027-01-18T10:00:00.000Z",
+        "status": {
+          "kind": "paid",
+          "label": "Betaald abonnement",
+          "channel": "website",
+          "plan": "monthly",
+          "renews": true,
+          "endsAt": "2027-01-18T10:00:00.000Z",
+          "nextCharge": {
+            "at": "2027-01-18T10:00:00.000Z",
+            "amount": 599,
+            "currency": "eur"
+          },
+          "summary": "Betaald maandabonnement via de website. Totaal betaald: € 17,97 (3 betalingen), laatst € 5,99 op 18 dec 2026. Volgende afschrijving: € 5,99 op 18 jan 2027."
+        },
+        "paid": {
+          "count": 3,
+          "totalCents": 1797,
+          "lastAt": "2026-12-18T10:00:00.000Z",
+          "lastAmount": 599,
+          "lastCurrency": "eur",
+          "lastPlan": "monthly",
+          "store": false,
+          "stripe": true,
+          "lastAmountByPlan": {
+            "monthly": {
+              "amount": 599,
+              "currency": "eur"
+            }
+          }
+        }
+      },
+      "quizzesPlayed": 12,
+      "xp": 1840,
+      "level": 5,
+      "role": "user",
+      "isInternal": false
+    },
+    {
+      "id": "6b114123d380cceea68e7358",
+      "name": "Daan",
+      "email": "daan@voorbeeld.nl",
+      "createdAt": "2026-10-24T10:14:59.000Z",
+      "signupPlatform": "ios",
+      "signupPlatformDerived": false,
+      "signupMethod": "email",
+      "lastActiveAt": "2026-12-02T18:04:00.000Z",
+      "lastSeenPlatform": "ios",
+      "premium": {
+        "active": true,
+        "source": "store",
+        "sources": [
+          "store"
+        ],
+        "until": "2026-12-09T08:30:00.000Z",
+        "status": {
+          "kind": "trial",
+          "label": "Proefperiode",
+          "channel": "app_store",
+          "plan": "yearly",
+          "renews": true,
+          "endsAt": "2026-12-09T08:30:00.000Z",
+          "nextCharge": {
+            "at": "2026-12-09T08:30:00.000Z",
+            "amount": 2999,
+            "currency": "eur"
+          },
+          "summary": "Gratis proefperiode (jaarabonnement, via de App Store) tot 9 dec 2026. Er is nog niets betaald. Op 9 dec 2026 rekent Apple automatisch € 29,99 af, tenzij die opzegt."
+        },
+        "paid": {
+          "count": 0,
+          "totalCents": 0,
+          "lastAt": null,
+          "lastAmount": null,
+          "lastCurrency": null,
+          "lastPlan": null,
+          "store": false,
+          "stripe": false,
+          "lastAmountByPlan": {}
+        }
+      },
+      "quizzesPlayed": 12,
+      "xp": 1840,
+      "level": 5,
+      "role": "user",
+      "isInternal": false
+    },
+    {
+      "id": "6b114123d380cceea68e7359",
+      "name": "Jonas",
+      "email": "jonas@voorbeeld.nl",
+      "createdAt": "2026-10-24T10:14:59.000Z",
+      "signupPlatform": "android",
+      "signupPlatformDerived": false,
+      "signupMethod": "email",
+      "lastActiveAt": "2026-12-02T18:04:00.000Z",
+      "lastSeenPlatform": "android",
+      "premium": {
+        "active": true,
+        "source": "store",
+        "sources": [
+          "store"
+        ],
+        "until": "2027-02-02T12:00:00.000Z",
+        "status": {
+          "kind": "paid",
+          "label": "Betaald abonnement",
+          "channel": "play_store",
+          "plan": "yearly",
+          "renews": false,
+          "endsAt": "2027-02-02T12:00:00.000Z",
+          "nextCharge": null,
+          "summary": "Betaald jaarabonnement via Google Play. Totaal betaald: € 29,99, laatst € 29,99 op 2 feb 2026. Opgezegd: Premium stopt op 2 feb 2027."
+        },
+        "paid": {
+          "count": 1,
+          "totalCents": 2999,
+          "lastAt": "2026-02-02T12:00:00.000Z",
+          "lastAmount": 2999,
+          "lastCurrency": "eur",
+          "lastPlan": "yearly",
+          "store": true,
+          "stripe": false,
+          "lastAmountByPlan": {
+            "yearly": {
+              "amount": 2999,
+              "currency": "eur"
+            }
+          }
+        }
+      },
+      "quizzesPlayed": 12,
+      "xp": 1840,
+      "level": 5,
+      "role": "user",
+      "isInternal": false
+    },
+    {
+      "id": "6b114123d380cceea68e735a",
+      "name": "Noor",
+      "email": "groepslid@voorbeeld.nl",
+      "createdAt": "2026-10-24T10:14:59.000Z",
+      "signupPlatform": "web-desktop",
+      "signupPlatformDerived": false,
+      "signupMethod": "email",
+      "lastActiveAt": "2026-12-02T18:04:00.000Z",
+      "lastSeenPlatform": "web-desktop",
+      "premium": {
+        "active": true,
+        "source": "group",
+        "sources": [
+          "group"
+        ],
+        "until": "2027-10-27T09:14:56.238Z",
+        "status": {
+          "kind": "group",
+          "label": "Groepslicentie",
+          "channel": null,
+          "plan": null,
+          "renews": null,
+          "endsAt": "2027-10-27T09:14:56.238Z",
+          "nextCharge": null,
+          "summary": "Premium via een groepslicentie tot 27 okt 2027. Dit account betaalt zelf niets."
+        },
+        "paid": {
+          "count": 0,
+          "totalCents": 0,
+          "lastAt": null,
+          "lastAmount": null,
+          "lastCurrency": null,
+          "lastPlan": null,
+          "store": false,
+          "stripe": false,
+          "lastAmountByPlan": {}
+        }
+      },
+      "quizzesPlayed": 12,
+      "xp": 1840,
+      "level": 5,
+      "role": "user",
+      "isInternal": false
+    },
+    {
+      "id": "6b114123d380cceea68e735b",
+      "name": "Beheerder",
+      "email": "beheer@voorbeeld.nl",
+      "createdAt": "2026-10-24T10:14:59.000Z",
+      "signupPlatform": "web-desktop",
+      "signupPlatformDerived": false,
+      "signupMethod": "email",
+      "lastActiveAt": "2026-12-02T18:04:00.000Z",
+      "lastSeenPlatform": "web-desktop",
+      "premium": {
+        "active": true,
+        "source": "manual",
+        "sources": [
+          "manual"
+        ],
+        "until": null,
+        "status": {
+          "kind": "manual",
+          "label": "Gegeven door beheer",
+          "channel": null,
+          "plan": null,
+          "renews": null,
+          "endsAt": null,
+          "nextCharge": null,
+          "summary": "Premium gegeven door beheer, zonder einddatum. Er is niet voor betaald."
+        },
+        "paid": {
+          "count": 0,
+          "totalCents": 0,
+          "lastAt": null,
+          "lastAmount": null,
+          "lastCurrency": null,
+          "lastPlan": null,
+          "store": false,
+          "stripe": false,
+          "lastAmountByPlan": {}
+        }
+      },
+      "quizzesPlayed": 12,
+      "xp": 1840,
+      "level": 5,
+      "role": "user",
+      "isInternal": true
+    }
+  ]
+}

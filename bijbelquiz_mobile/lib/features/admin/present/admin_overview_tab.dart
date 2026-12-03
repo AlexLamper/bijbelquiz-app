@@ -7,6 +7,7 @@ import '../../../core/ui/app_notice.dart';
 import '../../../core/ui/bq.dart';
 import '../data/admin_repository.dart';
 import 'admin_grant_sheet.dart';
+import 'admin_screen.dart';
 import 'widgets/admin_rows.dart';
 import 'widgets/admin_ui.dart';
 
@@ -136,8 +137,9 @@ class _AdminOverviewBodyState extends ConsumerState<AdminOverviewBody> {
             AdminStat(
               'Premium',
               AdminFormat.number(o.premiumTotal),
-              hint: '${AdminFormat.percent(o.premiumShare)} van de accounts',
+              hint: 'tik voor wie Premium heeft',
               accent: AppTheme.gold,
+              onTap: () => widget.onOpenSection(AdminScreen.sectionPremium),
             ),
             AdminStat(
               'Netto omzet (30 dagen)',
@@ -153,7 +155,7 @@ class _AdminOverviewBodyState extends ConsumerState<AdminOverviewBody> {
           const SizedBox(height: 12),
           AdminHealthCard(
             health: o.health!,
-            onTap: () => widget.onOpenSection(3),
+            onTap: () => widget.onOpenSection(AdminScreen.sectionPayments),
           ),
         ],
 
@@ -164,7 +166,7 @@ class _AdminOverviewBodyState extends ConsumerState<AdminOverviewBody> {
           caption: 'Aanmeldingen per periode en waar ze vandaan komen',
           trailing: _TextLink(
             label: 'Alle gebruikers',
-            onTap: () => widget.onOpenSection(1),
+            onTap: () => widget.onOpenSection(AdminScreen.sectionUsers),
           ),
         ),
         AdminStatGrid(
@@ -264,9 +266,13 @@ class _AdminOverviewBodyState extends ConsumerState<AdminOverviewBody> {
 
         // ------------------------------------------------------------------
         const SizedBox(height: 28),
-        const AdminSectionTitle(
+        AdminSectionTitle(
           'Premium',
           caption: 'Testaccounts niet meegeteld',
+          trailing: _TextLink(
+            label: 'Wie heeft Premium',
+            onTap: () => widget.onOpenSection(AdminScreen.sectionPremium),
+          ),
         ),
         AdminStatGrid(
           stats: [
@@ -409,7 +415,7 @@ class _AdminOverviewBodyState extends ConsumerState<AdminOverviewBody> {
           caption: 'Netto, na terugbetalingen, in euro',
           trailing: _TextLink(
             label: 'Betalingen',
-            onTap: () => widget.onOpenSection(3),
+            onTap: () => widget.onOpenSection(AdminScreen.sectionPayments),
           ),
         ),
         AdminRevenueSummary(revenue: o.revenue),
@@ -421,7 +427,7 @@ class _AdminOverviewBodyState extends ConsumerState<AdminOverviewBody> {
           caption: o.playsDescription ?? 'Afgeronde quizzen, app en website',
           trailing: _TextLink(
             label: 'Moderatie',
-            onTap: () => widget.onOpenSection(2),
+            onTap: () => widget.onOpenSection(AdminScreen.sectionQuizzes),
           ),
         ),
         AdminStatGrid(
@@ -501,7 +507,7 @@ class _AdminOverviewBodyState extends ConsumerState<AdminOverviewBody> {
           'Nieuwste gebruikers',
           trailing: _TextLink(
             label: 'Alles',
-            onTap: () => widget.onOpenSection(1),
+            onTap: () => widget.onOpenSection(AdminScreen.sectionUsers),
           ),
         ),
         if (o.recentUsers.isEmpty)
@@ -523,7 +529,7 @@ class _AdminOverviewBodyState extends ConsumerState<AdminOverviewBody> {
           'Laatste betalingen',
           trailing: _TextLink(
             label: 'Alles',
-            onTap: () => widget.onOpenSection(3),
+            onTap: () => widget.onOpenSection(AdminScreen.sectionPayments),
           ),
         ),
         if (o.recentPayments.isEmpty)

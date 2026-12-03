@@ -626,3 +626,151 @@ class AdminPremiumKindPill extends StatelessWidget {
     );
   }
 }
+
+/// One account on the Premium screen: how they have Premium, through which
+/// channel and on which plan, what really came in, and when it renews or stops.
+///
+/// Sister of [AdminUserTile], which answers "who is this account"; this one
+/// answers "what is their Premium", so the same list can be read down the
+/// Premium column without opening every account.
+class AdminPremiumTile extends StatelessWidget {
+  const AdminPremiumTile({super.key, required this.user, this.onTap});
+
+  final AdminUserRow user;
+  final VoidCallback? onTap;
+
+  /// "Verlengt 3 mrt", "Opgezegd, stopt 3 mrt", "Geen einddatum".
+  static (String, Color) endLine(AdminUserRow user) {
+    final status = user.premium.status;
+    if (status == null) return ('Geen Premium', AppTheme.inkFaint);
+    if (status.kind == 'lifetime') return ('Geen einddatum', AppTheme.inkMuted);
+    final end = status.endsAt;
+    if (end == null) {
+      return (
+        status.kind == 'manual' ? 'Geen einddatum' : 'Einddatum onbekend',
+        AppTheme.inkMuted,
+      );
+    }
+    final date = AdminFormat.date(end);
+    if (status.renews == false) {
+      return ('Opgezegd, stopt $date', AppTheme.vermilion);
+    }
+    if (status.kind == 'trial') return ('Betaalt vanaf $date', AppTheme.inkMuted);
+    if (status.renews == true) return ('Verlengt $date', AppTheme.inkMuted);
+    return ('Tot $date', AppTheme.inkMuted);
+  }
+
+  /// "€ 29,99 (2x)", or why nothing was paid.
+  static String paidLine(AdminUserRow user) {
+    final paid = user.premium.paid;
+    if (paid.count > 0) {
+      final total = paid.totalCents > 0
+          ? AdminFormat.money(paid.totalCents)
+          : '${paid.count}x';
+      return paid.count > 1 ? '$total (${paid.count}x)' : total;
+    }
+    return switch (user.premium.status?.kind) {
+      'trial' => 'Nog niets betaald',
+      'group' => 'Betaalt via de groep',
+      'manual' => 'Niet betaald',
+      null => 'Gratis account',
+      _ => 'Geen betaling gevonden',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = user.premium.status;
+    final (endText, endColor) = endLine(user);
+    final how = [
+      if (status?.plan != null) AdminLabels.premiumPlan(status!.plan),
+      if (status?.channel != null)
+        AdminLabels.premiumChannel(status!.channel),
+    ].join(' · ');
+
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          BqAvatar(name: user.displayName, size: 38),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  user.displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.bodyStrong,
+                ),
+                Text(
+                  user.email.isEmpty ? '-' : user.email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.caption,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (status != null)
+                      AdminPremiumKindPill(status: status)
+                    else
+                      const BqPill(
+                        label: 'Gratis',
+                        background: AppTheme.paperSunken,
+                        foreground: AppTheme.inkMuted,
+                        height: 22,
+                        fontSize: 11,
+                      ),
+                    if (user.isInternal)
+                      const BqPill(
+                        label: 'Testaccount',
+                        background: AppTheme.paperSunken,
+                        foreground: AppTheme.inkMuted,
+                        height: 22,
+                        fontSize: 11,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                if (how.isNotEmpty)
+                  Text(
+                    how,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.caption.copyWith(fontSize: 12),
+                  ),
+                Text(
+                  '${paidLine(user)} · $endText',
+                  maxLines: 2,
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 12,
+                    color: endColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (onTap != null) ...[
+            const SizedBox(width: 8),
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: BqIcon(
+                BqIcons.chevronRight,
+                size: 18,
+                color: AppTheme.inkFaint,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return content;
+    return InkWell(onTap: onTap, child: content);
+  }
+}

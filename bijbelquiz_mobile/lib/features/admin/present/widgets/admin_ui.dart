@@ -163,6 +163,45 @@ class AdminLabels {
     _ => key,
   };
 
+  /// Where Premium was bought (`byChannel`, and `status.channel` on a row).
+  static String premiumChannel(String? key) => switch (key) {
+    'website' => 'Website',
+    'app_store' => 'App Store (iOS)',
+    'play_store' => 'Google Play (Android)',
+    'app' => 'App',
+    'geen' => 'Geen aankoop (groep of beheer)',
+    null || '' || 'onbekend' => 'Onbekend',
+    _ => key,
+  };
+
+  /// A bucket on the Premium screen.
+  static String premiumFilter(String key) => switch (key) {
+    'all' => 'Alles',
+    'paid' => 'Abonnement',
+    'trial' => 'Proefperiode',
+    'lifetime' => 'Levenslang',
+    'group' => 'Groepslicentie',
+    'manual' => 'Gegeven',
+    'none' => 'Zonder Premium',
+    _ => key,
+  };
+
+  /// The same bucket, spelled out for a heading.
+  static String premiumFilterLong(String key) => switch (key) {
+    'all' => 'Iedereen met Premium',
+    'paid' => 'Betaald abonnement',
+    'manual' => 'Gegeven door beheer',
+    _ => premiumFilter(key),
+  };
+
+  /// `yearly` / `monthly` / `lifetime` as the plan is shown.
+  static String premiumPlan(String? key) => switch (key) {
+    'yearly' || 'annual' => 'Jaarlijks',
+    'monthly' => 'Maandelijks',
+    'lifetime' => 'Levenslang',
+    _ => 'Onbekend',
+  };
+
   static String quizStatus(String key) => switch (key) {
     'pending' => 'Wacht op keuring',
     'approved' => 'Goedgekeurd',
@@ -282,7 +321,7 @@ class AdminSectionTitle extends StatelessWidget {
 
 /// One figure in an [AdminStatGrid].
 class AdminStat {
-  const AdminStat(this.label, this.value, {this.hint, this.accent});
+  const AdminStat(this.label, this.value, {this.hint, this.accent, this.onTap});
 
   final String label;
   final String value;
@@ -290,6 +329,9 @@ class AdminStat {
 
   /// Small coloured dot before the label.
   final Color? accent;
+
+  /// Makes the cell tappable, with a chevron after the label.
+  final VoidCallback? onTap;
 }
 
 /// White card with figures in a two-column grid separated by soft rules.
@@ -348,7 +390,7 @@ class _StatCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final content = Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,7 +416,7 @@ class _StatCell extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
               ],
-              Expanded(
+              Flexible(
                 child: Text(
                   stat.label,
                   maxLines: 2,
@@ -382,6 +424,14 @@ class _StatCell extends StatelessWidget {
                   style: AppTheme.caption,
                 ),
               ),
+              if (stat.onTap != null) ...[
+                const SizedBox(width: 4),
+                const BqIcon(
+                  BqIcons.chevronRight,
+                  size: 14,
+                  color: AppTheme.lapis,
+                ),
+              ],
             ],
           ),
           if (stat.hint != null) ...[
@@ -399,6 +449,8 @@ class _StatCell extends StatelessWidget {
         ],
       ),
     );
+    if (stat.onTap == null) return content;
+    return InkWell(onTap: stat.onTap, child: content);
   }
 }
 
@@ -822,6 +874,54 @@ class AdminChip extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A list of options in a sheet; pops `(value,)` so null is a real choice.
+class AdminChoiceSheet<T> extends StatelessWidget {
+  const AdminChoiceSheet({
+    super.key,
+    required this.title,
+    required this.options,
+    required this.current,
+  });
+
+  final String title;
+  final List<(T, String)> options;
+  final T current;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+      ),
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+        children: [
+          Text(title, style: AppTheme.displayTitle),
+          const SizedBox(height: 12),
+          BqListCard(
+            children: [
+              for (final (value, label) in options)
+                BqListRow(
+                  title: label,
+                  showChevron: false,
+                  trailing: value == current
+                      ? const BqIcon(
+                          BqIcons.check,
+                          size: 18,
+                          color: AppTheme.lapis,
+                        )
+                      : null,
+                  onTap: () => Navigator.of(context).pop((value,)),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

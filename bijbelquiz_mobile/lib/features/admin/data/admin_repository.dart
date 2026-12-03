@@ -201,6 +201,15 @@ class AdminRepository {
     return AdminUserPage.fromJson(data);
   }
 
+  /// Who has Premium now and how, with one bucket's accounts.
+  Future<AdminPremiumPage> getPremium(AdminPremiumQuery query) async {
+    final data = await _call(
+      'het Premium-overzicht',
+      () => _dio.get('/admin/premium', queryParameters: query.toQuery()),
+    );
+    return AdminPremiumPage.fromJson(data);
+  }
+
   Future<AdminUserDetail> getUser(String id) async {
     final data = await _call(
       'de gebruikersdetails',

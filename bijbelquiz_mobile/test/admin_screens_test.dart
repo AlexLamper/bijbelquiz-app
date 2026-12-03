@@ -109,6 +109,17 @@ Future<void> _scrollThrough(WidgetTester tester, {int steps = 14}) async {
   }
 }
 
+/// Like [_scrollThrough], but finds the list again on every drag: a tab that
+/// loads more while scrolling rebuilds its ListView, and a held finder goes
+/// stale.
+Future<void> _scrollLive(WidgetTester tester, {int steps = 4}) async {
+  for (var i = 0; i < steps; i++) {
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -500));
+    await _settle(tester);
+    expectNoLayoutError(tester);
+  }
+}
+
 Future<void> _shot(WidgetTester tester, String name) async {
   if (_shotsDir.isEmpty) return;
   final boundary =
@@ -191,6 +202,56 @@ void main() {
     await _settle(tester);
     expect(find.text('Android-app'), findsOneWidget);
     expectNoLayoutError(tester);
+  });
+
+  testWidgets('premium section: buckets, channels and the account list', (
+    tester,
+  ) async {
+    final repo = FakeAdminRepository();
+    await _pumpPhone(tester, _host(repo));
+    await _openSection(tester, 'Premium');
+    expectNoLayoutError(tester);
+
+    // The tiles count every account, and never move with the list.
+    expect(find.text('Met Premium'), findsOneWidget);
+    expect(find.text('Zonder Premium'), findsWidgets);
+    expect(find.text('116'), findsOneWidget);
+    expect(find.textContaining('18 accounts hebben echt betaald'), findsOneWidget);
+
+    // The purchase channel splits the website from the two app stores.
+    expect(find.text('Waar is Premium gekocht?'), findsOneWidget);
+    expect(find.text('App Store (iOS)'), findsOneWidget);
+    expect(find.text('11 · 10 betaald'), findsOneWidget);
+    await _shot(tester, '06a_premium');
+
+    // Every kind is on a row of its own, with how and what was paid.
+    await _scrollLive(tester, steps: 4);
+    expect(find.text('Levenslang'), findsWidgets);
+    expect(find.text('Proefperiode'), findsWidgets);
+    expect(find.text('Betaald · opgezegd'), findsOneWidget);
+    expect(find.textContaining('Jaarlijks · Google Play'), findsOneWidget);
+    expect(find.textContaining('Nog niets betaald'), findsOneWidget);
+    expect(find.textContaining('€ 17,97 (3x)'), findsOneWidget);
+    await _shot(tester, '06c_premium_lijst');
+
+    // A bucket chip asks the server for that bucket only. The chip row
+    // scrolls sideways, so the later buckets have to be dragged into view.
+    final chips = find
+        .ancestor(of: find.text('Alles 24'), matching: find.byType(Scrollable))
+        .first;
+    await tester.dragUntilVisible(
+      find.text('Levenslang 9'),
+      chips,
+      const Offset(-200, 0),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Levenslang 9'));
+    await _settle(tester);
+    expectNoLayoutError(tester);
+    expect(repo.premiumQueries.last.filter, 'lifetime');
+    expect(find.text('Sanne'), findsOneWidget);
+    expect(find.text('Lotte'), findsNothing);
+    await _shot(tester, '06d_premium_levenslang');
   });
 
   testWidgets('quizzes, payments and funnel sections render', (tester) async {

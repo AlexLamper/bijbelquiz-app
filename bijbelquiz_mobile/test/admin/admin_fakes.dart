@@ -44,6 +44,7 @@ class FakeAdminRepository extends AdminRepository {
   final List<AdminGrantRequest> grants = [];
   final List<String> revokes = [];
   final List<(String, AdminQuizAction, bool?)> quizActions = [];
+  final List<AdminPremiumQuery> premiumQueries = [];
 
   void _check(String name, String what) {
     if (missing.contains(name)) throw AdminEndpointMissing(what);
@@ -62,6 +63,36 @@ class FakeAdminRepository extends AdminRepository {
   Future<AdminUserPage> getUsers(AdminUserQuery query) async {
     _check('users', 'de gebruikerslijst');
     return AdminUserPage.fromJson(fixture('users'));
+  }
+
+  @override
+  Future<AdminPremiumPage> getPremium(AdminPremiumQuery query) async {
+    _check('premium', 'het Premium-overzicht');
+    premiumQueries.add(query);
+    final data = fixture('premium');
+    // The fixture is the `all` bucket; a filter narrows it the way the server
+    // would, so the screen can be driven through its chips.
+    final users = (data['users'] as List).cast<Map<String, dynamic>>();
+    final filtered = switch (query.filter) {
+      'all' => users.where((u) => (u['premium'] as Map)['status'] != null),
+      'none' => users.where((u) => (u['premium'] as Map)['status'] == null),
+      final kind => users.where(
+        (u) =>
+            ((u['premium'] as Map)['status'] as Map?)?['kind'] == kind,
+      ),
+    }.toList();
+    // Paged three at a time, so "Meer laden" is exercised too.
+    const size = 3;
+    final start = (query.page - 1) * size;
+    return AdminPremiumPage.fromJson({
+      ...data,
+      'filter': query.filter,
+      'users': filtered.skip(start).take(size).toList(),
+      'total': filtered.length,
+      'pageSize': size,
+      'page': query.page,
+      'pages': (filtered.length + size - 1) ~/ size,
+    });
   }
 
   @override

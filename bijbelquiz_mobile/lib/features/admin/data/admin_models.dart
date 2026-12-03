@@ -60,6 +60,29 @@ const List<String> kAdminPremiumSources = [
   'manual',
 ];
 
+/// Where Premium was bought, in display order. `geen` is a group licence or
+/// Premium from beheer (nothing was bought); `onbekend` is a purchase whose
+/// channel the server could not see.
+const List<String> kAdminPremiumChannels = [
+  'website',
+  'app_store',
+  'play_store',
+  'app',
+  'geen',
+  'onbekend',
+];
+
+/// The buckets the Premium screen filters on, in display order.
+const List<String> kAdminPremiumFilters = [
+  'all',
+  'paid',
+  'trial',
+  'lifetime',
+  'group',
+  'manual',
+  'none',
+];
+
 /// A count for one period, split per platform. Missing keys mean 0.
 class AdminPeriodCount {
   const AdminPeriodCount({this.total = 0, this.byPlatform = const {}});
@@ -238,6 +261,19 @@ class AdminPaidSummary {
   }
 }
 
+/// Premium accounts bought through one channel (`byChannel` on the breakdown).
+class AdminPremiumChannel {
+  const AdminPremiumChannel({required this.key, this.total = 0, this.paying = 0});
+
+  /// `website`, `app_store`, `play_store`, `app`, `geen` (a group licence or
+  /// Premium from beheer: nothing was bought) or `onbekend`.
+  final String key;
+  final int total;
+
+  /// The part of [total] that really paid: a charged subscription or lifetime.
+  final int paying;
+}
+
 /// Premium accounts by kind (`premium.byKind` on the overview).
 class AdminPremiumByKind {
   const AdminPremiumByKind({
@@ -248,10 +284,12 @@ class AdminPremiumByKind {
     this.paid = 0,
     this.paidYearly = 0,
     this.paidMonthly = 0,
+    this.paidOther = 0,
     this.paidCancelled = 0,
     this.lifetime = 0,
     this.group = 0,
     this.manual = 0,
+    this.byChannel = const [],
   });
 
   final int total;
@@ -261,16 +299,29 @@ class AdminPremiumByKind {
   final int paid;
   final int paidYearly;
   final int paidMonthly;
+
+  /// Paid subscriptions whose plan the server could not name.
+  final int paidOther;
   final int paidCancelled;
   final int lifetime;
   final int group;
   final int manual;
+
+  /// Where it was bought, in the fixed order; empty on an older server.
+  final List<AdminPremiumChannel> byChannel;
+
+  /// Accounts that really paid: a charged subscription or lifetime.
+  int get paying => paid + lifetime;
+
+  /// A running subscription, trials included.
+  int get subscriptions => paid + trial;
 
   static AdminPremiumByKind? fromJsonOrNull(Object? json) {
     if (json is! Map) return null;
     final m = jMap(json);
     final trial = jMap(m['trial']);
     final paid = jMap(m['paid']);
+    final channels = jMap(m['byChannel']);
     return AdminPremiumByKind(
       total: jInt(m['total']),
       trial: jInt(trial['total']),
@@ -279,10 +330,20 @@ class AdminPremiumByKind {
       paid: jInt(paid['total']),
       paidYearly: jInt(paid['yearly']),
       paidMonthly: jInt(paid['monthly']),
+      paidOther: jInt(paid['other']),
       paidCancelled: jInt(paid['cancelled']),
       lifetime: jInt(m['lifetime']),
       group: jInt(m['group']),
       manual: jInt(m['manual']),
+      byChannel: [
+        for (final key in kAdminPremiumChannels)
+          if (channels[key] is Map)
+            AdminPremiumChannel(
+              key: key,
+              total: jInt(jMap(channels[key])['total']),
+              paying: jInt(jMap(channels[key])['paying']),
+            ),
+      ],
     );
   }
 }
@@ -294,10 +355,15 @@ class AdminPremiumState {
     this.sources = const [],
     this.until,
     this.status,
+    this.paid = const AdminPaidSummary(),
   });
 
   /// How the account has Premium; null without Premium or from older servers.
   final AdminPremiumStatus? status;
+
+  /// Real money from this account. `count == 0` means nobody ever paid for it,
+  /// whatever [status] says. Zeroes on a server that does not send it yet.
+  final AdminPaidSummary paid;
 
   final bool active;
 
@@ -321,6 +387,7 @@ class AdminPremiumState {
       sources: sources.isEmpty && source != null ? [source] : sources,
       until: jDate(m['until']),
       status: AdminPremiumStatus.fromJsonOrNull(m['status']),
+      paid: AdminPaidSummary.fromJson(m['paid']),
     );
   }
 }
@@ -1848,6 +1915,153 @@ class AdminFunnel {
       retentionPremium: retention['premium'] is Map
           ? AdminRate.fromJson(retention['premium'])
           : null,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Premium (/admin/premium)
+// ---------------------------------------------------------------------------
+
+/// What the Premium screen asks for: one bucket, plus the usual list options.
+class AdminPremiumQuery {
+  const AdminPremiumQuery({
+    this.filter = 'all',
+    this.q = '',
+    this.test = 'include',
+    this.sort,
+    this.order = 'desc',
+    this.page = 1,
+    this.pageSize = 25,
+  });
+
+  /// `all`, `paid`, `trial`, `lifetime`, `group`, `manual` or `none`.
+  final String filter;
+  final String q;
+
+  /// `include` / `exclude` / `only`.
+  final String test;
+
+  /// Null leaves the server's default for this bucket (Premium tot, or
+  /// aanmelddatum for `none`).
+  final String? sort;
+  final String order;
+  final int page;
+  final int pageSize;
+
+  Map<String, dynamic> toQuery() => {
+    'filter': filter,
+    if (q.trim().isNotEmpty) 'q': q.trim(),
+    if (test != 'include') 'test': test,
+    'sort': ?sort,
+    'order': order,
+    'page': page,
+    'pageSize': pageSize,
+  };
+
+  AdminPremiumQuery copyWith({
+    String? filter,
+    String? q,
+    String? test,
+    Object? sort = _keep,
+    String? order,
+    int? page,
+  }) {
+    return AdminPremiumQuery(
+      filter: filter ?? this.filter,
+      q: q ?? this.q,
+      test: test ?? this.test,
+      sort: sort == _keep ? this.sort : sort as String?,
+      order: order ?? this.order,
+      page: page ?? this.page,
+      pageSize: pageSize,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is AdminPremiumQuery &&
+      other.filter == filter &&
+      other.q == q &&
+      other.test == test &&
+      other.sort == sort &&
+      other.order == order &&
+      other.page == page &&
+      other.pageSize == pageSize;
+
+  @override
+  int get hashCode =>
+      Object.hash(filter, q, test, sort, order, page, pageSize);
+}
+
+/// `/admin/premium`: who has Premium now and how, plus one bucket's accounts.
+///
+/// The figures always describe every account (test accounts left out); only
+/// [page] is narrowed by the bucket, the search and the test-account switch.
+class AdminPremiumPage {
+  const AdminPremiumPage({
+    required this.filter,
+    required this.page,
+    this.generatedAt,
+    this.totalAccounts = 0,
+    this.internalExcluded = 0,
+    this.realAccounts = 0,
+    this.withPremium = 0,
+    this.withoutPremium = 0,
+    this.paying = 0,
+    this.subscriptions = 0,
+    this.byKind = const AdminPremiumByKind(),
+  });
+
+  final String filter;
+  final AdminUserPage page;
+  final DateTime? generatedAt;
+
+  /// Every account, test accounts included.
+  final int totalAccounts;
+
+  /// Test/reviewer accounts, left out of every figure below.
+  final int internalExcluded;
+
+  /// The customers: [totalAccounts] minus the test accounts.
+  final int realAccounts;
+  final int withPremium;
+  final int withoutPremium;
+
+  /// Of those with Premium: the ones that really paid.
+  final int paying;
+
+  /// A running subscription, trials included.
+  final int subscriptions;
+  final AdminPremiumByKind byKind;
+
+  /// How many accounts are in one bucket, for the tiles.
+  int countOf(String filter) => switch (filter) {
+    'all' => withPremium,
+    'paid' => byKind.paid,
+    'trial' => byKind.trial,
+    'lifetime' => byKind.lifetime,
+    'group' => byKind.group,
+    'manual' => byKind.manual,
+    'none' => withoutPremium,
+    _ => 0,
+  };
+
+  factory AdminPremiumPage.fromJson(Map<String, dynamic> m) {
+    return AdminPremiumPage(
+      filter: jString(m['filter'], 'all'),
+      page: AdminUserPage.fromJson(m),
+      generatedAt: jDate(m['generatedAt']),
+      totalAccounts: jInt(m['totalAccounts']),
+      internalExcluded: jInt(m['internalExcluded']),
+      realAccounts: jInt(m['realAccounts']),
+      withPremium: jInt(m['withPremium']),
+      withoutPremium: jInt(m['withoutPremium']),
+      paying: jInt(m['paying']),
+      subscriptions: jInt(m['subscriptions']),
+      byKind:
+          AdminPremiumByKind.fromJsonOrNull(m['byKind']) ??
+          const AdminPremiumByKind(),
     );
   }
 }

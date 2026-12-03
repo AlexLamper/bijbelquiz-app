@@ -8,6 +8,7 @@ import '../../profile/present/profile_provider.dart';
 import 'admin_funnel_tab.dart';
 import 'admin_overview_tab.dart';
 import 'admin_payments_tab.dart';
+import 'admin_premium_tab.dart';
 import 'admin_quizzes_tab.dart';
 import 'admin_users_tab.dart';
 import 'widgets/admin_ui.dart';
@@ -23,9 +24,19 @@ class AdminScreen extends ConsumerStatefulWidget {
   /// Index into [AdminScreen.sections].
   final int initialSection;
 
+  /// Indices into [sections]. Named, because the overview links to them and a
+  /// new section must not silently point an old link somewhere else.
+  static const int sectionOverview = 0;
+  static const int sectionUsers = 1;
+  static const int sectionPremium = 2;
+  static const int sectionQuizzes = 3;
+  static const int sectionPayments = 4;
+  static const int sectionFunnel = 5;
+
   static const List<String> sections = [
     'Overzicht',
     'Gebruikers',
+    'Premium',
     'Quizzen',
     'Betalingen',
     'Funnel',
@@ -134,10 +145,11 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
 
 extension on _AdminScreenState {
   Widget _buildSection(int i) => switch (i) {
-    0 => AdminOverviewTab(onOpenSection: _open),
-    1 => const AdminUsersTab(),
-    2 => const AdminQuizzesTab(),
-    3 => const AdminPaymentsTab(),
+    AdminScreen.sectionOverview => AdminOverviewTab(onOpenSection: _open),
+    AdminScreen.sectionUsers => const AdminUsersTab(),
+    AdminScreen.sectionPremium => const AdminPremiumTab(),
+    AdminScreen.sectionQuizzes => const AdminQuizzesTab(),
+    AdminScreen.sectionPayments => const AdminPaymentsTab(),
     _ => const AdminFunnelTab(),
   };
 }
