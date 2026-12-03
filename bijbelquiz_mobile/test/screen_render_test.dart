@@ -264,10 +264,10 @@ void main() {
     expect(find.text('QUIZ VAN DE DAG'), findsOneWidget);
 
     await scrollThrough(tester);
-    expect(find.text('Kies een onderwerp'), findsOneWidget);
+    expect(find.text('Kies een onderwerp'), findsNothing);
   });
 
-  testWidgets('home shows the level card and only the two testaments', (
+  testWidgets('home shows the level card and no topic picker', (
     tester,
   ) async {
     await pumpAtPhoneSize(tester, const HomeScreen());
@@ -279,8 +279,7 @@ void main() {
     expect(find.text('Speel nu'), findsOneWidget);
 
     await scrollThrough(tester);
-    expect(find.text('39 boeken'), findsOneWidget);
-    expect(find.text('27 boeken'), findsOneWidget);
+    expect(find.text('Kies een onderwerp'), findsNothing);
     expect(find.text('Algemeen'), findsNothing);
     expect(find.text("Thema's"), findsNothing);
   });
