@@ -267,6 +267,56 @@ void main() {
     expect(find.text('Kies een onderwerp'), findsOneWidget);
   });
 
+  testWidgets('home shows the level card and only the two testaments', (
+    tester,
+  ) async {
+    await pumpAtPhoneSize(tester, const HomeScreen());
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('JOUW NIVEAU'), findsOneWidget);
+    expect(find.text('Lezer'), findsOneWidget);
+    expect(find.textContaining('Nieuwe quiz over'), findsOneWidget);
+    expect(find.text('Speel nu'), findsOneWidget);
+
+    await scrollThrough(tester);
+    expect(find.text('39 boeken'), findsOneWidget);
+    expect(find.text('27 boeken'), findsOneWidget);
+    expect(find.text('Algemeen'), findsNothing);
+    expect(find.text("Thema's"), findsNothing);
+  });
+
+  testWidgets('home renders at tablet width without layout errors', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2048, 2732);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(host(const HomeScreen()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('QUIZ VAN DE DAG'), findsOneWidget);
+    expect(find.text('JOUW NIVEAU'), findsOneWidget);
+    await scrollThrough(tester);
+  });
+
+  test('the daily countdown reads hours and minutes, rounded up', () {
+    expect(
+      dailyCountdownLabel(const Duration(hours: 9, minutes: 12)),
+      '9u 12m',
+    );
+    expect(
+      dailyCountdownLabel(const Duration(hours: 9, minutes: 11, seconds: 1)),
+      '9u 12m',
+    );
+    expect(dailyCountdownLabel(const Duration(minutes: 59)), '59m');
+    expect(dailyCountdownLabel(const Duration(seconds: 5)), '1m');
+    expect(dailyCountdownLabel(Duration.zero), '0m');
+    expect(dailyCountdownLabel(const Duration(minutes: -3)), '0m');
+  });
+
   testWidgets('library renders quiz cards without layout errors', (
     tester,
   ) async {

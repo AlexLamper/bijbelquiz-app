@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/time/amsterdam_time.dart';
 import '../../../core/ui/bq.dart';
 import '../../auth/present/auth_controller.dart';
 import '../../profile/data/profile_model.dart';
@@ -18,6 +19,7 @@ import '../../quiz/present/library_category_request.dart';
 import '../../quiz/present/library_screen.dart';
 import '../../quiz/present/quiz_order.dart';
 import '../../quiz/present/widgets/bible_books.dart';
+import '../../quiz/present/widgets/quiz_cover.dart';
 import '../../seasons/data/season_repository.dart';
 import '../../seasons/domain/season.dart';
 
@@ -27,9 +29,15 @@ String _routeKey(Quiz quiz) => quiz.slug.isNotEmpty ? quiz.slug : quiz.id;
 
 int _minutesFor(int questionCount) => (questionCount / 2).ceil().clamp(3, 25);
 
-/// Home: header with streak and XP, the quiz of the day, the last quizzes
-/// played, the four topics, the popular quizzes this player has not played
-/// yet and - when one is running - the seasonal pack.
+const double _gutterWidth = 20;
+
+/// From this width the daily card and the level card sit side by side.
+const double _wideBreakpoint = 700;
+
+/// Home: header with streak and XP, the quiz of the day with the player's
+/// level next to it, the last quizzes played, the two testaments, the popular
+/// quizzes this player has not played yet and - when one is running - the
+/// seasonal pack.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -73,6 +81,41 @@ class HomeScreen extends ConsumerWidget {
         ? _recentEntries(profile, quizzes)
         : const <_RecentEntry>[];
 
+    // The page has no side padding of its own: the popular strip bleeds to the
+    // screen edge on purpose, everything else sits in the gutter.
+    Widget gutter(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: _gutterWidth),
+      child: child,
+    );
+
+    final daily = quizOfTheDayAsync.when(
+      data: (quiz) {
+        if (quiz == null) return const _EmptyDailyCard();
+        final locked = quiz.isPremium && !isPremiumUser;
+        return _DailyQuizCard(
+          quiz: quiz,
+          locked: locked,
+          onNewDay: () => ref.invalidate(quizOfTheDayProvider),
+          onPlay: () {
+            if (locked) {
+              context.push('/premium');
+              return;
+            }
+            context.push('/quiz/${_routeKey(quiz)}/play');
+          },
+        );
+      },
+      loading: () => const _DailyLoadingCard(),
+      error: (_, _) => _HomeErrorCard(
+        onRetry: () {
+          ref.invalidate(quizzesProvider(_homeQuery));
+          ref.invalidate(quizOfTheDayProvider);
+        },
+      ),
+    );
+    // No level for a guest, and none to show before the profile has loaded.
+    final levelProfile = signedIn ? profile : null;
+
     return Scaffold(
       backgroundColor: AppTheme.paper,
       body: SafeArea(
@@ -83,90 +126,84 @@ class HomeScreen extends ConsumerWidget {
           onRefresh: () => _refresh(ref),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: const EdgeInsets.fromLTRB(0, 16, 0, 32),
             children: [
-              _HomeHeader(profile: signedIn ? profile : null),
+              gutter(_HomeHeader(profile: signedIn ? profile : null)),
               const SizedBox(height: 20),
-              quizOfTheDayAsync.when(
-                data: (quiz) {
-                  if (quiz == null) return const _EmptyDailyCard();
-                  final locked = quiz.isPremium && !isPremiumUser;
-                  return _DailyQuizCard(
-                    quiz: quiz,
-                    locked: locked,
-                    onPlay: () {
-                      if (locked) {
-                        context.push('/premium');
-                        return;
-                      }
-                      context.push('/quiz/${_routeKey(quiz)}/play');
-                    },
-                  );
-                },
-                loading: () => const _DailyLoadingCard(),
-                error: (_, _) => _HomeErrorCard(
-                  onRetry: () {
-                    ref.invalidate(quizzesProvider(_homeQuery));
-                    ref.invalidate(quizOfTheDayProvider);
-                  },
+              gutter(
+                _TopCards(
+                  daily: daily,
+                  level: levelProfile == null
+                      ? null
+                      : _LevelCard(profile: levelProfile),
                 ),
               ),
               if (!signedIn) ...[
                 const SizedBox(height: 20),
-                const _GuestCard(),
+                gutter(const _GuestCard()),
               ] else if (recent.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                BqSectionHeader(
-                  title: 'Verder spelen',
-                  actionLabel: 'Alles',
-                  onAction: () => context.go('/profile'),
+                gutter(
+                  BqSectionHeader(
+                    title: 'Verder spelen',
+                    actionLabel: 'Alles',
+                    onAction: () => context.go('/profile'),
+                  ),
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < recent.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 12),
-                      Expanded(
-                        child: _ContinueCard(
-                          entry: recent[i],
-                          onTap: () =>
-                              context.push('/quiz/${recent[i].routeKey}'),
+                gutter(
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var i = 0; i < recent.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 12),
+                        Expanded(
+                          child: _ContinueCard(
+                            entry: recent[i],
+                            onTap: () =>
+                                context.push('/quiz/${recent[i].routeKey}'),
+                          ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ],
-              const SizedBox(height: 20),
-              const Text('Kies een onderwerp', style: AppTheme.displaySmall),
+              const SizedBox(height: 22),
+              gutter(
+                const Text('Kies een onderwerp', style: AppTheme.displaySmall),
+              ),
               const SizedBox(height: 10),
-              _TopicGrid(
-                onOpen: (topic) {
-                  final match = topic.matchCategory(categories);
-                  ref
-                      .read(libraryCategoryRequestProvider.notifier)
-                      .request(match?.id ?? 'all');
-                  context.go('/quizzes');
-                },
+              gutter(
+                _TopicRow(
+                  onOpen: (topic) {
+                    final match = topic.matchCategory(categories);
+                    ref
+                        .read(libraryCategoryRequestProvider.notifier)
+                        .request(match?.id ?? 'all');
+                    context.go('/quizzes');
+                  },
+                ),
               ),
               if (popular.isNotEmpty) ...[
                 const SizedBox(height: 24),
-                BqSectionHeader(
-                  title: 'Populaire quizzen',
-                  actionLabel: 'Alles',
-                  onAction: () {
-                    ref
-                        .read(libraryCategoryRequestProvider.notifier)
-                        .request('all');
-                    context.go('/quizzes');
-                  },
+                gutter(
+                  BqSectionHeader(
+                    title: 'Populaire quizzen',
+                    actionLabel: 'Alles',
+                    onAction: () {
+                      ref
+                          .read(libraryCategoryRequestProvider.notifier)
+                          .request('all');
+                      context.go('/quizzes');
+                    },
+                  ),
                 ),
                 const SizedBox(height: 10),
                 PopularQuizStrip(
                   quizzes: popular,
                   playedIds: playedIds,
-                  horizontalPadding: 0,
+                  horizontalPadding: _gutterWidth,
                   onOpen: (quiz) => context.push('/quiz/${_routeKey(quiz)}'),
                 ),
               ],
@@ -174,15 +211,17 @@ class HomeScreen extends ConsumerWidget {
               // year, so it renders nothing rather than an empty section.
               if (season != null && season.hasQuizzes) ...[
                 const SizedBox(height: 24),
-                _SeasonSection(
-                  season: season,
-                  onOpenQuiz: (quiz) {
-                    if (quiz.isPremium && !isPremiumUser) {
-                      context.push('/premium');
-                      return;
-                    }
-                    context.push('/quiz/${quiz.routeKey}/play');
-                  },
+                gutter(
+                  _SeasonSection(
+                    season: season,
+                    onOpenQuiz: (quiz) {
+                      if (quiz.isPremium && !isPremiumUser) {
+                        context.push('/premium');
+                        return;
+                      }
+                      context.push('/quiz/${quiz.routeKey}/play');
+                    },
+                  ),
                 ),
               ],
             ],
@@ -285,130 +324,293 @@ class _HomeHeader extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Quiz van de dag
+// Quiz van de dag + Jouw niveau
 // ---------------------------------------------------------------------------
+
+/// The daily card and the level card. A phone stacks them; from
+/// [_wideBreakpoint] up they sit side by side, two parts to one.
+class _TopCards extends StatelessWidget {
+  const _TopCards({required this.daily, required this.level});
+
+  final Widget daily;
+  final Widget? level;
+
+  @override
+  Widget build(BuildContext context) {
+    final level = this.level;
+    final wide = MediaQuery.sizeOf(context).width >= _wideBreakpoint;
+    if (level == null) return daily;
+    if (!wide) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [daily, const SizedBox(height: 12), level],
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(flex: 2, child: daily),
+          const SizedBox(width: 14),
+          Expanded(child: level),
+        ],
+      ),
+    );
+  }
+}
 
 class _DailyQuizCard extends StatelessWidget {
   const _DailyQuizCard({
     required this.quiz,
     required this.locked,
     required this.onPlay,
+    required this.onNewDay,
   });
 
   final Quiz quiz;
   final bool locked;
   final VoidCallback onPlay;
 
-  static const String _bookOutline =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M2 5c3-1 6-1 10 1 4-2 7-2 10-1v14c-3-1-6-1-10 1-4-2-7-2-10-1z"/><path d="M12 6v14"/></svg>';
+  /// The Amsterdam day rolled over while the card was on screen.
+  final VoidCallback onNewDay;
 
-  static const String _boltInk =
-      '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="#3D2C05" d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>';
+  static const double _coverSize = 96;
 
   @override
   Widget build(BuildContext context) {
     final count = quiz.questions.isNotEmpty
         ? quiz.questions.length
         : quiz.questionCount;
-    final reference = quiz.passage?.label ?? quiz.category?.name;
+    final reference = (quiz.passage?.label ?? quiz.category?.name ?? 'Algemeen')
+        .toUpperCase();
     final meta = [
-      if (reference != null && reference.isNotEmpty) reference,
       '$count vragen',
       '${_minutesFor(count)} min',
+      if (quiz.xpReward > 0) '+${quiz.xpReward} XP',
     ].join(' · ');
+    final tint = BibleBooks.tintForQuiz(
+      book: quiz.passage?.book,
+      category: quiz.category?.name,
+    );
 
     return Semantics(
       container: true,
       label: 'Quiz van de dag: ${quiz.title}',
-      child: Material(
-        color: AppTheme.lapis,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPlay,
-          splashColor: AppTheme.lapisStrong.withValues(alpha: 0.4),
-          highlightColor: AppTheme.lapisStrong.withValues(alpha: 0.25),
-          child: Stack(
-            children: [
-              Positioned(
-                right: -14,
-                top: -10,
-                child: SvgPicture.string(_bookOutline, width: 120, height: 120),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'QUIZ VAN DE DAG',
-                      style: TextStyle(
-                        fontFamily: AppTheme.sansFontName,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.72,
-                        color: Color(0xFFC9D4EC),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      quiz.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: AppTheme.displayFontName,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 25,
-                        height: 30 / 25,
-                        color: AppTheme.inkInverted,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      meta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: AppTheme.sansFontName,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFDCE3F1),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
+      child: BqCard(
+        radius: 20,
+        padding: const EdgeInsets.all(14),
+        onTap: onPlay,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: _coverSize,
+                  height: _coverSize,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        BqButton(
-                          label: locked ? 'Ontgrendel' : 'Speel nu',
-                          style: BqButtonStyle.white,
-                          height: 48,
-                          expand: false,
-                          onPressed: onPlay,
+                        QuizCover(
+                          imagePath: quiz.imageOrFallback,
+                          thumbnailPath: quiz.thumbnail,
+                          background: tint.background,
                         ),
-                        if (quiz.xpReward > 0) ...[
-                          const SizedBox(width: 12),
-                          BqPill(
-                            label: '+${quiz.xpReward} XP',
-                            icon: SvgPicture.string(
-                              _boltInk,
-                              width: 14,
-                              height: 14,
+                        if (locked)
+                          Positioned(
+                            right: 6,
+                            bottom: 6,
+                            child: Container(
+                              width: 26,
+                              height: 26,
+                              decoration: const BoxDecoration(
+                                color: AppTheme.paperRaised,
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: SvgPicture.string(
+                                BqIcons.crown,
+                                width: 16,
+                                height: 16,
+                              ),
                             ),
-                            background: AppTheme.gold,
-                            foreground: AppTheme.goldInk,
-                            height: 30,
-                            fontSize: 13,
                           ),
-                        ],
                       ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const BqPill(
+                        label: 'QUIZ VAN DE DAG',
+                        background: AppTheme.goldTint,
+                        foreground: AppTheme.goldText,
+                        height: 22,
+                        fontSize: 10.5,
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        reference,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.sansFontName,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                          color: AppTheme.lapisMutedText,
+                        ),
+                      ),
+                      Text(
+                        quiz.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.displayFontName,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 20,
+                          height: 24 / 20,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.sansFontName,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                BqButton(
+                  label: locked ? 'Ontgrendel' : 'Speel nu',
+                  height: 44,
+                  fontSize: 15,
+                  expand: false,
+                  onPressed: onPlay,
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: _DailyCountdown(onNewDay: onNewDay)),
+              ],
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+/// "9u 12m" until the next Amsterdam midnight; "12m" in the last hour.
+/// Rounded up to whole minutes, so it never reads "0m" while time is left.
+String dailyCountdownLabel(Duration remaining) {
+  final minutes = remaining.isNegative
+      ? 0
+      : (remaining.inMilliseconds / Duration.millisecondsPerMinute).ceil();
+  final h = minutes ~/ 60;
+  final m = minutes % 60;
+  return h > 0 ? '${h}u ${m}m' : '${m}m';
+}
+
+/// "Nieuwe quiz over 9u 12m". Counts down to Amsterdam midnight and asks for
+/// a fresh quiz when it gets there (or when the app returns from the
+/// background on a later day).
+class _DailyCountdown extends StatefulWidget {
+  const _DailyCountdown({required this.onNewDay});
+
+  final VoidCallback onNewDay;
+
+  @override
+  State<_DailyCountdown> createState() => _DailyCountdownState();
+}
+
+class _DailyCountdownState extends State<_DailyCountdown>
+    with WidgetsBindingObserver {
+  Timer? _timer;
+  late Duration _remaining;
+  late String _dayKey;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final now = DateTime.now();
+    _dayKey = AmsterdamTime.dayKey(now);
+    _remaining = AmsterdamTime.untilMidnight(now);
+    _schedule();
+  }
+
+  /// Fires when the shown minute changes: at the next whole minute left.
+  void _schedule() {
+    _timer?.cancel();
+    var delay = _remaining.inMilliseconds % Duration.millisecondsPerMinute;
+    if (delay == 0) delay = Duration.millisecondsPerMinute;
+    _timer = Timer(Duration(milliseconds: delay + 250), _refresh);
+  }
+
+  void _refresh() {
+    if (!mounted) return;
+    final now = DateTime.now();
+    final key = AmsterdamTime.dayKey(now);
+    final newDay = key != _dayKey;
+    setState(() {
+      _dayKey = key;
+      _remaining = AmsterdamTime.untilMidnight(now);
+    });
+    _schedule();
+    if (newDay) widget.onNewDay();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const BqIcon(BqIcons.clock, size: 15, color: AppTheme.inkMuted),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            'Nieuwe quiz over ${dailyCountdownLabel(_remaining)}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: AppTheme.sansFontName,
+              fontSize: 12.5,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.inkMuted,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -418,23 +620,258 @@ class _DailyLoadingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 168,
-      decoration: BoxDecoration(
-        color: AppTheme.lapis,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      alignment: Alignment.center,
-      child: const SizedBox(
-        width: 24,
-        height: 24,
-        child: CircularProgressIndicator(
-          strokeWidth: 2.6,
-          color: AppTheme.inkInverted,
+    return const BqCard(
+      radius: 20,
+      padding: EdgeInsets.zero,
+      child: SizedBox(
+        height: 172,
+        child: Center(
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.6,
+              color: AppTheme.lapis,
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// "Jouw niveau": ring with the level number, the title and the way to the
+/// next level. Everything comes from the server's profile, so the app and the
+/// site always agree on level, title and thresholds.
+class _LevelCard extends StatelessWidget {
+  const _LevelCard({required this.profile});
+
+  final ProfileModel profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = profile;
+    final atTop = p.nextLevelXp <= p.xp;
+    final xpLine = atTop
+        ? '${_formatNumber(p.xp)} XP · hoogste niveau'
+        : '${_formatNumber(p.xp)} / ${_formatNumber(p.nextLevelXp)} XP'
+              ' · nog ${_formatNumber(p.xpToNextLevel)}';
+
+    return Semantics(
+      container: true,
+      label:
+          'Jouw niveau: niveau ${p.level}, ${p.levelTitle}. '
+          '${atTop ? '${_formatNumber(p.xp)} XP, hoogste niveau' : '${_formatNumber(p.xp)} van ${_formatNumber(p.nextLevelXp)} XP'}',
+      excludeSemantics: true,
+      child: BqCard(
+        radius: 20,
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                _LevelRing(value: atTop ? 1 : p.levelFraction, level: p.level),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'JOUW NIVEAU',
+                        style: TextStyle(
+                          fontFamily: AppTheme.sansFontName,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                          color: AppTheme.lapisMutedText,
+                        ),
+                      ),
+                      Text(
+                        p.levelTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.displayFontName,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 20,
+                          height: 24 / 20,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                      Text(
+                        xpLine,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.sansFontName,
+                          fontSize: 13,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _LevelStat(
+                    icon: SvgPicture.string(
+                      BqIcons.flame,
+                      width: 18,
+                      height: 18,
+                    ),
+                    label: p.streak == 1 ? '1 dag reeks' : '${p.streak} dagen',
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _LevelStat(
+                    icon: const BqIcon(
+                      BqIcons.book,
+                      size: 18,
+                      color: AppTheme.lapis,
+                    ),
+                    label: p.quizzesPlayed == 1
+                        ? '1 quiz'
+                        : '${_formatNumber(p.quizzesPlayed)} quizzen',
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LevelStat extends StatelessWidget {
+  const _LevelStat({required this.icon, required this.label});
+
+  final Widget icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.paperSunken,
+        borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+      ),
+      child: Row(
+        children: [
+          icon,
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: AppTheme.sansFontName,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Progress ring: lapis on lapisTint, with the level number in the middle.
+class _LevelRing extends StatelessWidget {
+  const _LevelRing({required this.value, required this.level});
+
+  final double value;
+  final int level;
+  static const double size = 68;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _RingPainter(
+          value: value,
+          color: AppTheme.lapis,
+          track: AppTheme.lapisTint,
+          stroke: 7,
+        ),
+        child: Center(
+          child: Text(
+            '$level',
+            style: const TextStyle(
+              fontFamily: AppTheme.displayFontName,
+              fontWeight: FontWeight.w600,
+              fontSize: 24,
+              height: 1,
+              color: AppTheme.lapis,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({
+    required this.value,
+    required this.color,
+    required this.track,
+    required this.stroke,
+  });
+
+  final double value;
+  final Color color;
+  final Color track;
+  final double stroke;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(
+      stroke / 2,
+      stroke / 2,
+      size.width - stroke,
+      size.height - stroke,
+    );
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, 0, 2 * 3.141592653589793, false, paint..color = track);
+    final sweep = 2 * 3.141592653589793 * value.clamp(0.0, 1.0);
+    if (sweep > 0) {
+      // Starts at twelve o'clock and runs clockwise.
+      canvas.drawArc(
+        rect,
+        -3.141592653589793 / 2,
+        sweep,
+        false,
+        paint..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.value != value ||
+      old.color != color ||
+      old.track != track ||
+      old.stroke != stroke;
 }
 
 class _EmptyDailyCard extends StatelessWidget {
@@ -667,22 +1104,14 @@ class _Topic {
     required this.title,
     required this.subtitle,
     required this.circle,
-    required this.subtitleColor,
     required this.svg,
-    required this.svgSize,
-    required this.svgRight,
-    required this.svgBottom,
     required this.keyword,
   });
 
   final String title;
   final String subtitle;
   final Color circle;
-  final Color subtitleColor;
   final String svg;
-  final double svgSize;
-  final double svgRight;
-  final double svgBottom;
 
   /// Matched against the category names and slugs the API returns.
   final String keyword;
@@ -698,15 +1127,12 @@ class _Topic {
   }
 }
 
+/// Only the two testaments: they are the only topics with quizzes behind them.
 const List<_Topic> _topics = [
   _Topic(
     title: 'Oude Testament',
     subtitle: '39 boeken',
     circle: Color(0xFFDCE9DF),
-    subtitleColor: AppTheme.positiveMutedText,
-    svgSize: 66,
-    svgRight: -2,
-    svgBottom: -8,
     keyword: 'oude',
     svg:
         '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 60V24a12 12 0 0 1 24 0v36z" fill="#D8D2C4" stroke="#6F6758" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 60V24a12 12 0 0 1 24 0v36z" fill="#E6E1D5" stroke="#6F6758" stroke-width="2.5" stroke-linejoin="round"/><path d="M14 29h12M14 35h12M14 41h12M14 47h8M38 29h12M38 35h12M38 41h12M38 47h8" stroke="#8E8676" stroke-width="2.2" stroke-linecap="round"/></svg>',
@@ -715,74 +1141,35 @@ const List<_Topic> _topics = [
     title: 'Nieuwe Testament',
     subtitle: '27 boeken',
     circle: Color(0xFFDCE4F3),
-    subtitleColor: AppTheme.lapisMutedText,
-    svgSize: 68,
-    svgRight: -4,
-    svgBottom: -6,
     keyword: 'nieuwe',
     svg:
         '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="42" cy="22" r="15" fill="#F3D27A"/><path d="M0 64Q30 44 64 58V64Z" fill="#B9C7E3"/><path d="M28 8h8v13h11v8H36v31h-8V29H17v-8h11z" fill="#35548C" stroke="#263E69" stroke-width="2" stroke-linejoin="round"/></svg>',
   ),
-  _Topic(
-    title: 'Algemeen',
-    subtitle: 'Hele Bijbel',
-    circle: Color(0xFFF8E7B8),
-    subtitleColor: AppTheme.goldText,
-    svgSize: 70,
-    svgRight: -6,
-    svgBottom: -10,
-    keyword: 'algemeen',
-    svg:
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 30c9-5 19-5 28 1 9-6 19-6 28-1v28c-9-5-19-5-28 1-9-6-19-6-28-1z" fill="#FFFFFF" stroke="#8A6410" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 31v28" stroke="#8A6410" stroke-width="2.5"/><path d="M10 39q6-3 16 0M10 46q6-3 16 0M38 39q6-3 16 0M38 46q6-3 16 0" stroke="#D6B565" stroke-width="2.2" stroke-linecap="round"/><circle cx="32" cy="16" r="11" fill="#E9B12E" stroke="#A87C14" stroke-width="2"/><path d="M28.5 13.5q0-3.5 3.5-3.5t3.5 3.2q0 2.3-2.2 3.3-1.3.6-1.3 2.2" stroke="#3D2C05" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="22.4" r="1.5" fill="#3D2C05"/></svg>',
-  ),
-  _Topic(
-    title: "Thema's",
-    subtitle: 'Per thema',
-    circle: Color(0xFFF4DCD0),
-    subtitleColor: AppTheme.vermilion,
-    svgSize: 64,
-    svgRight: -2,
-    svgBottom: -4,
-    keyword: 'thema',
-    svg:
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 46L14 20 25 32 32 14 39 32 50 20 54 46z" fill="#E9B12E" stroke="#A87C14" stroke-width="2.5" stroke-linejoin="round"/><path d="M10 46h44v9H10z" fill="#D9A11F" stroke="#A87C14" stroke-width="2.5" stroke-linejoin="round"/><circle cx="14" cy="18" r="3.5" fill="#FFFFFF" stroke="#A87C14" stroke-width="2"/><circle cx="32" cy="12" r="3.5" fill="#FFFFFF" stroke="#A87C14" stroke-width="2"/><circle cx="50" cy="18" r="3.5" fill="#FFFFFF" stroke="#A87C14" stroke-width="2"/><circle cx="22" cy="50.5" r="2.6" fill="#D9734F"/><circle cx="32" cy="50.5" r="2.6" fill="#35548C"/><circle cx="42" cy="50.5" r="2.6" fill="#3F6B4F"/></svg>',
-  ),
 ];
 
-class _TopicGrid extends StatelessWidget {
-  const _TopicGrid({required this.onOpen});
+/// Two slim pill tiles side by side.
+class _TopicRow extends StatelessWidget {
+  const _TopicRow({required this.onOpen});
 
   final ValueChanged<_Topic> onOpen;
 
   @override
   Widget build(BuildContext context) {
-    // 76 in the design: two title lines and the subtitle. Grows with the
-    // reader's text size so a larger font never clips the subtitle.
-    final s = MediaQuery.textScalerOf(context);
-    final height = math.max(76.0, 26 + s.scale(36) + s.scale(14.4));
-
-    Widget row(_Topic a, _Topic b) => SizedBox(
-      height: height,
+    return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: _TopicTile(topic: a, onTap: () => onOpen(a)),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _TopicTile(topic: b, onTap: () => onOpen(b)),
-          ),
+          for (var i = 0; i < _topics.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(
+              child: _TopicTile(
+                topic: _topics[i],
+                onTap: () => onOpen(_topics[i]),
+              ),
+            ),
+          ],
         ],
       ),
-    );
-
-    return Column(
-      children: [
-        row(_topics[0], _topics[1]),
-        const SizedBox(height: 10),
-        row(_topics[2], _topics[3]),
-      ],
     );
   }
 }
@@ -800,72 +1187,54 @@ class _TopicTile extends StatelessWidget {
       onTap: onTap,
       label: '${topic.title}, ${topic.subtitle}',
       excludeSemantics: true,
-      child: BqCard(
-        padding: EdgeInsets.zero,
-        onTap: onTap,
-        child: SizedBox.expand(
-          child: Stack(
-            clipBehavior: Clip.hardEdge,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: BqCard(
+          radius: 18,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          onTap: onTap,
+          child: Row(
             children: [
-              Positioned(
-                right: -18,
-                bottom: -22,
-                child: Container(
-                  width: 92,
-                  height: 92,
-                  decoration: BoxDecoration(
-                    color: topic.circle,
-                    shape: BoxShape.circle,
-                  ),
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: topic.circle,
+                  shape: BoxShape.circle,
                 ),
+                alignment: Alignment.center,
+                child: SvgPicture.string(topic.svg, width: 26, height: 26),
               ),
-              Positioned(
-                right: topic.svgRight,
-                bottom: topic.svgBottom,
-                child: SvgPicture.string(
-                  topic.svg,
-                  width: topic.svgSize,
-                  height: topic.svgSize,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
+              const SizedBox(width: 10),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Flexible + ellipsis: with large system text the tile
-                    // clips the title instead of overflowing.
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 92),
-                        child: Text(
-                          topic.title,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: AppTheme.sansFontName,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            height: 18 / 15,
-                            color: AppTheme.ink,
-                          ),
-                        ),
+                    // Two lines at most: with large system text the title
+                    // clips instead of overflowing the pill.
+                    Text(
+                      topic.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: AppTheme.sansFontName,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        height: 17 / 14,
+                        color: AppTheme.ink,
                       ),
                     ),
                     Text(
                       topic.subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontFamily: AppTheme.sansFontName,
                         fontSize: 12,
                         height: 1.2,
                         fontWeight: FontWeight.w700,
-                        color: topic.subtitleColor,
+                        color: AppTheme.inkMuted,
                       ),
                     ),
                   ],
