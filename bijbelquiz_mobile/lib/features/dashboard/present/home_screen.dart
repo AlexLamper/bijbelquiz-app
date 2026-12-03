@@ -74,6 +74,7 @@ class HomeScreen extends ConsumerWidget {
     // The most played quizzes this player has not played yet.
     final popular = popularPicks(quizzes, playedIds);
 
+    final wideScreen = MediaQuery.sizeOf(context).width >= _wideBreakpoint;
     final recent = signedIn
         ? _recentEntries(profile, quizzes)
         : const <_RecentEntry>[];
@@ -125,8 +126,45 @@ class HomeScreen extends ConsumerWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(0, 16, 0, 32),
             children: [
-              gutter(_HomeHeader(profile: signedIn ? profile : null)),
-              if (signedIn && recent.isNotEmpty) ...[
+              if (signedIn && recent.isNotEmpty && wideScreen)
+                // Tablet and up: the card sits at the far right of the greeting.
+                gutter(
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(child: _HomeHeader(profile: profile)),
+                      const SizedBox(width: 24),
+                      SizedBox(
+                        width: 360,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'VERDER SPELEN',
+                              style: TextStyle(
+                                fontFamily: AppTheme.sansFontName,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                                letterSpacing: 0.6,
+                                color: AppTheme.inkMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            _ContinueCard(
+                              entry: recent.first,
+                              onTap: () => context.push(
+                                '/quiz/${recent.first.routeKey}',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                gutter(_HomeHeader(profile: signedIn ? profile : null)),
+              if (signedIn && recent.isNotEmpty && !wideScreen) ...[
                 const SizedBox(height: 20),
                 gutter(
                   BqSectionHeader(
@@ -155,7 +193,8 @@ class HomeScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 22),
               ],
-              if (!(signedIn && recent.isNotEmpty)) const SizedBox(height: 20),
+              if (!(signedIn && recent.isNotEmpty && !wideScreen))
+                const SizedBox(height: 20),
               gutter(
                 _TopCards(
                   daily: daily,
