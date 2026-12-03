@@ -1604,5 +1604,105 @@
   "settingsLanguage": "Taal",
   "languageDevice": "Taal van je telefoon",
   "languageExplain": "Elke taal heeft zijn eigen quizzen en accounts. Na het wisselen log je opnieuw in.",
-  "languageRestart": "Sluit de app en open hem opnieuw om de nieuwe taal te gebruiken."
+  "languageRestart": "Sluit de app en open hem opnieuw om de nieuwe taal te gebruiken.",
+  "nextQuizIn": "Nieuwe quiz over {time}",
+  "@nextQuizIn": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "countdownHm": "{h}u {m}m",
+  "@countdownHm": {
+    "placeholders": {
+      "h": {
+        "type": "Object"
+      },
+      "m": {
+        "type": "Object"
+      }
+    }
+  },
+  "countdownM": "{m}m",
+  "@countdownM": {
+    "placeholders": {
+      "m": {
+        "type": "Object"
+      }
+    }
+  },
+  "levelCardKicker": "JOUW NIVEAU",
+  "levelXpTop": "{xp} XP · hoogste niveau",
+  "@levelXpTop": {
+    "placeholders": {
+      "xp": {
+        "type": "Object"
+      }
+    }
+  },
+  "levelXpProgress": "{xp} / {next} XP · nog {left}",
+  "@levelXpProgress": {
+    "placeholders": {
+      "xp": {
+        "type": "Object"
+      },
+      "next": {
+        "type": "Object"
+      },
+      "left": {
+        "type": "Object"
+      }
+    }
+  },
+  "levelCardA11yTop": "Jouw niveau: niveau {level}, {title}. {xp} XP, hoogste niveau",
+  "@levelCardA11yTop": {
+    "placeholders": {
+      "level": {
+        "type": "Object"
+      },
+      "title": {
+        "type": "Object"
+      },
+      "xp": {
+        "type": "Object"
+      }
+    }
+  },
+  "levelCardA11y": "Jouw niveau: niveau {level}, {title}. {xp} van {next} XP",
+  "@levelCardA11y": {
+    "placeholders": {
+      "level": {
+        "type": "Object"
+      },
+      "title": {
+        "type": "Object"
+      },
+      "xp": {
+        "type": "Object"
+      },
+      "next": {
+        "type": "Object"
+      }
+    }
+  },
+  "statStreakOne": "1 dag reeks",
+  "statStreakMany": "{count} dagen",
+  "@statStreakMany": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "statQuizOne": "1 quiz",
+  "statQuizMany": "{count} quizzen",
+  "@statQuizMany": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "quizDoneSemantic": "afgerond"
 }

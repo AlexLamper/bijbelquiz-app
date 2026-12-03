@@ -683,5 +683,105 @@
   "settingsLanguage": "Idioma",
   "languageDevice": "Idioma del teléfono",
   "languageExplain": "Cada idioma tiene sus propios quizzes y cuentas. Al cambiar, vuelves a iniciar sesión.",
-  "languageRestart": "Cierra y vuelve a abrir la app para usar el nuevo idioma."
+  "languageRestart": "Cierra y vuelve a abrir la app para usar el nuevo idioma.",
+  "nextQuizIn": "Nuevo quiz en {time}",
+  "@nextQuizIn": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "countdownHm": "{h}h {m}m",
+  "@countdownHm": {
+    "placeholders": {
+      "h": {
+        "type": "Object"
+      },
+      "m": {
+        "type": "Object"
+      }
+    }
+  },
+  "countdownM": "{m}m",
+  "@countdownM": {
+    "placeholders": {
+      "m": {
+        "type": "Object"
+      }
+    }
+  },
+  "levelCardKicker": "TU NIVEL",
+  "levelXpTop": "{xp} XP · nivel máximo",
+  "@levelXpTop": {
+    "placeholders": {
+      "xp": {
+        "type": "Object"
+      }
+    }
+  },
+  "levelXpProgress": "{xp} / {next} XP · faltan {left}",
+  "@levelXpProgress": {
+    "placeholders": {
+      "xp": {
+        "type": "Object"
+      },
+      "next": {
+        "type": "Object"
+      },
+      "left": {
+        "type": "Object"
+      }
+    }
+  },
+  "levelCardA11yTop": "Tu nivel: nivel {level}, {title}. {xp} XP, nivel máximo",
+  "@levelCardA11yTop": {
+    "placeholders": {
+      "level": {
+        "type": "Object"
+      },
+      "title": {
+        "type": "Object"
+      },
+      "xp": {
+        "type": "Object"
+      }
+    }
+  },
+  "levelCardA11y": "Tu nivel: nivel {level}, {title}. {xp} de {next} XP",
+  "@levelCardA11y": {
+    "placeholders": {
+      "level": {
+        "type": "Object"
+      },
+      "title": {
+        "type": "Object"
+      },
+      "xp": {
+        "type": "Object"
+      },
+      "next": {
+        "type": "Object"
+      }
+    }
+  },
+  "statStreakOne": "Racha de 1 día",
+  "statStreakMany": "{count} días",
+  "@statStreakMany": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "statQuizOne": "1 quiz",
+  "statQuizMany": "{count} quizzes",
+  "@statQuizMany": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "quizDoneSemantic": "completado"
 }

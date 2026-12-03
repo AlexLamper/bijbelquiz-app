@@ -2432,4 +2432,61 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get languageRestart =>
       'Schließe die App und öffne sie neu, um die neue Sprache zu nutzen.';
+
+  @override
+  String nextQuizIn(Object time) {
+    return 'Neues Quiz in $time';
+  }
+
+  @override
+  String countdownHm(Object h, Object m) {
+    return '${h}h ${m}m';
+  }
+
+  @override
+  String countdownM(Object m) {
+    return '${m}m';
+  }
+
+  @override
+  String get levelCardKicker => 'DEIN LEVEL';
+
+  @override
+  String levelXpTop(Object xp) {
+    return '$xp XP · höchstes Level';
+  }
+
+  @override
+  String levelXpProgress(Object xp, Object next, Object left) {
+    return '$xp / $next XP · noch $left';
+  }
+
+  @override
+  String levelCardA11yTop(Object level, Object title, Object xp) {
+    return 'Dein Level: Level $level, $title. $xp XP, höchstes Level';
+  }
+
+  @override
+  String levelCardA11y(Object level, Object title, Object xp, Object next) {
+    return 'Dein Level: Level $level, $title. $xp von $next XP';
+  }
+
+  @override
+  String get statStreakOne => '1 Tag in Folge';
+
+  @override
+  String statStreakMany(Object count) {
+    return '$count Tage';
+  }
+
+  @override
+  String get statQuizOne => '1 Quiz';
+
+  @override
+  String statQuizMany(Object count) {
+    return '$count Quizze';
+  }
+
+  @override
+  String get quizDoneSemantic => 'abgeschlossen';
 }

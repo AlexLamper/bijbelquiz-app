@@ -16,6 +16,7 @@ import 'library_category_request.dart';
 import 'quiz_order.dart';
 import 'widgets/bible_books.dart';
 import 'widgets/quiz_cover.dart';
+import '../../../l10n/tr.dart';
 
 part 'library_books.dart';
 
@@ -30,7 +31,7 @@ BookTint _tintFor(Quiz quiz) => BibleBooks.tintForQuiz(
 
 /// "JOHANNES 6", or the category when the quiz spans several books.
 String _referenceLabel(Quiz quiz) =>
-    (quiz.passage?.label ?? quiz.category?.name ?? 'Algemeen').toUpperCase();
+    (quiz.passage?.label ?? quiz.category?.name ?? tr.catGeneral).toUpperCase();
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -55,11 +56,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   /// "Nog niet gespeeld": the list without the quizzes this player finished.
   bool _hidePlayed = false;
 
-  static const List<MapEntry<String, String>> _difficultyChips = [
-    MapEntry('all', 'Elk niveau'),
-    MapEntry('easy', 'Makkelijk'),
-    MapEntry('medium', 'Gemiddeld'),
-    MapEntry('hard', 'Moeilijk'),
+  static final List<MapEntry<String, String>> _difficultyChips = [
+    MapEntry('all', tr.anyLevel),
+    MapEntry('easy', tr.easy),
+    MapEntry('medium', tr.medium),
+    MapEntry('hard', tr.hard),
   ];
 
   @override
@@ -213,7 +214,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: AppEmptyState(
                   icon: Icons.error_outline,
-                  title: 'Quizzen konden niet laden',
+                  title: tr.quizzesLoadFailed,
                   description: '$err',
                 ),
               ),
@@ -241,9 +242,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 20),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(horizontal: 20),
-                      child: Text('Quizzen', style: AppTheme.displayLarge),
+                      child: Text(tr.navQuizzes, style: AppTheme.displayLarge),
                     ),
                     const SizedBox(height: 12),
                     Padding(
@@ -289,7 +290,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
     final listSection = _AllQuizzesSection(
       key: _allQuizzesKey,
-      title: filtering ? 'Resultaten' : 'Alle quizzen',
+      title: filtering ? tr.results : tr.allQuizzes,
       quizzes: listed,
       playedIds: playedIds,
       difficultyChips: _difficultyChips,
@@ -331,8 +332,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: _SectionTitle(
-            title: 'Populair',
-            actionLabel: 'Alles',
+            title: tr.popular,
+            actionLabel: tr.homeAll,
             onAction: _showAllQuizzes,
           ),
         ),
@@ -347,8 +348,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: _SectionTitle(
-            title: 'Per bijbelboek',
-            actionLabel: 'Alle boeken',
+            title: tr.byBibleBook,
+            actionLabel: tr.allBooks,
             onAction: () => context.push('/quizzes/boeken'),
           ),
         ),
@@ -393,7 +394,7 @@ class _SearchField extends StatelessWidget {
         color: AppTheme.ink,
       ),
       decoration: InputDecoration(
-        hintText: 'Zoek een bijbelboek of onderwerp',
+        hintText: tr.searchHint,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 13),
         prefixIcon: const Padding(
@@ -406,7 +407,7 @@ class _SearchField extends StatelessWidget {
         ),
         suffixIcon: hasText
             ? IconButton(
-                tooltip: 'Wissen',
+                tooltip: tr.clear,
                 onPressed: controller.clear,
                 icon: const BqIcon(
                   BqIcons.close,
@@ -436,7 +437,7 @@ class _CategoryChips extends StatelessWidget {
     return categoriesAsync.when(
       data: (categories) {
         final chipItems = <MapEntry<String, String>>[
-          const MapEntry('all', 'Alles'),
+          MapEntry('all', tr.homeAll),
           ...categories.map((category) => MapEntry(category.id, category.name)),
         ];
 
@@ -815,7 +816,7 @@ class _PopularCard extends StatelessWidget {
       label: [
         quiz.title,
         if (quiz.isPremium) 'Premium',
-        if (played) 'afgerond',
+        if (played) tr.quizDoneSemantic,
       ].join(', '),
       excludeSemantics: true,
       child: BqCard(
@@ -876,7 +877,7 @@ class _PopularCard extends StatelessWidget {
                     const _PlayedMeta(fontSize: 12)
                   else
                     Text(
-                      '${quiz.questionCount} vragen · ${_minutesFor(quiz.questionCount)} min',
+                      tr.questionsAndMinutes(quiz.questionCount, _minutesFor(quiz.questionCount)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -997,7 +998,7 @@ class _PlayedMeta extends StatelessWidget {
         const SizedBox(width: 4),
         Flexible(
           child: Text(
-            'Gespeeld',
+            tr.played,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -1081,7 +1082,7 @@ class _AllQuizzesSection extends StatelessWidget {
             children: [
               if (hidePlayed != null) ...[
                 _Chip(
-                  label: 'Nog niet gespeeld',
+                  label: tr.notPlayedYet,
                   active: hidePlayed!,
                   height: 32,
                   fontSize: 13,
@@ -1109,7 +1110,7 @@ class _AllQuizzesSection extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  quizzes.length == 1 ? '1 quiz' : '${quizzes.length} quizzen',
+                  quizzes.length == 1 ? tr.oneQuiz : tr.quizzesCountList(quizzes.length),
                   style: AppTheme.caption,
                 ),
               ),
@@ -1119,11 +1120,11 @@ class _AllQuizzesSection extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         if (quizzes.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 20),
             child: BqCard(
               child: Text(
-                'Geen quizzen gevonden met de huidige filters.',
+                tr.noQuizzesFilters,
                 style: AppTheme.bodyMuted,
               ),
             ),
@@ -1170,19 +1171,19 @@ class _SortSelector extends StatelessWidget {
   final String selectedSort;
   final ValueChanged<String> onChanged;
 
-  static const Map<String, String> _labels = {
-    'bible': 'Bijbelvolgorde',
-    'popular': 'Meest populair',
-    'newest': 'Nieuwste eerst',
+  static final Map<String, String> _labels = {
+    'bible': tr.sortBibleOrder,
+    'popular': tr.sortMostPopular,
+    'newest': tr.sortNewest,
     'title': 'Titel (A-Z)',
-    'short': 'Kortste',
+    'short': tr.sortShortest,
     'reward': 'Hoogste XP',
   };
 
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
-      tooltip: 'Sorteren',
+      tooltip: tr.sort,
       onSelected: onChanged,
       color: AppTheme.paperRaised,
       elevation: 0,
@@ -1263,7 +1264,7 @@ class _QuizRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tint = _tintFor(quiz);
     final meta = [
-      '${quiz.questionCount} vragen',
+      tr.questionsCountQuiz(quiz.questionCount),
       '${_minutesFor(quiz.questionCount)} min',
       _difficultyLabel(quiz),
       if (quiz.xpReward > 0) '${quiz.xpReward} XP',
@@ -1276,7 +1277,7 @@ class _QuizRow extends StatelessWidget {
         quiz.title,
         meta,
         if (quiz.isPremium) 'Premium',
-        if (played) 'afgerond',
+        if (played) tr.quizDoneSemantic,
       ].join(', '),
       excludeSemantics: true,
       child: BqCard(
@@ -1365,10 +1366,10 @@ class _QuizRow extends StatelessWidget {
 String _difficultyLabel(Quiz quiz) {
   switch (quiz.difficultyBucket) {
     case 'easy':
-      return 'Makkelijk';
+      return tr.easy;
     case 'hard':
-      return 'Moeilijk';
+      return tr.hard;
     default:
-      return 'Gemiddeld';
+      return tr.medium;
   }
 }

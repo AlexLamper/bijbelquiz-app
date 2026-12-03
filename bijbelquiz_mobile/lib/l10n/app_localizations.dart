@@ -4209,6 +4209,84 @@ abstract class AppLocalizations {
   /// In nl, this message translates to:
   /// **'Sluit de app en open hem opnieuw om de nieuwe taal te gebruiken.'**
   String get languageRestart;
+
+  /// No description provided for @nextQuizIn.
+  ///
+  /// In nl, this message translates to:
+  /// **'Nieuwe quiz over {time}'**
+  String nextQuizIn(Object time);
+
+  /// No description provided for @countdownHm.
+  ///
+  /// In nl, this message translates to:
+  /// **'{h}u {m}m'**
+  String countdownHm(Object h, Object m);
+
+  /// No description provided for @countdownM.
+  ///
+  /// In nl, this message translates to:
+  /// **'{m}m'**
+  String countdownM(Object m);
+
+  /// No description provided for @levelCardKicker.
+  ///
+  /// In nl, this message translates to:
+  /// **'JOUW NIVEAU'**
+  String get levelCardKicker;
+
+  /// No description provided for @levelXpTop.
+  ///
+  /// In nl, this message translates to:
+  /// **'{xp} XP · hoogste niveau'**
+  String levelXpTop(Object xp);
+
+  /// No description provided for @levelXpProgress.
+  ///
+  /// In nl, this message translates to:
+  /// **'{xp} / {next} XP · nog {left}'**
+  String levelXpProgress(Object xp, Object next, Object left);
+
+  /// No description provided for @levelCardA11yTop.
+  ///
+  /// In nl, this message translates to:
+  /// **'Jouw niveau: niveau {level}, {title}. {xp} XP, hoogste niveau'**
+  String levelCardA11yTop(Object level, Object title, Object xp);
+
+  /// No description provided for @levelCardA11y.
+  ///
+  /// In nl, this message translates to:
+  /// **'Jouw niveau: niveau {level}, {title}. {xp} van {next} XP'**
+  String levelCardA11y(Object level, Object title, Object xp, Object next);
+
+  /// No description provided for @statStreakOne.
+  ///
+  /// In nl, this message translates to:
+  /// **'1 dag reeks'**
+  String get statStreakOne;
+
+  /// No description provided for @statStreakMany.
+  ///
+  /// In nl, this message translates to:
+  /// **'{count} dagen'**
+  String statStreakMany(Object count);
+
+  /// No description provided for @statQuizOne.
+  ///
+  /// In nl, this message translates to:
+  /// **'1 quiz'**
+  String get statQuizOne;
+
+  /// No description provided for @statQuizMany.
+  ///
+  /// In nl, this message translates to:
+  /// **'{count} quizzen'**
+  String statQuizMany(Object count);
+
+  /// No description provided for @quizDoneSemantic.
+  ///
+  /// In nl, this message translates to:
+  /// **'afgerond'**
+  String get quizDoneSemantic;
 }
 
 class _AppLocalizationsDelegate

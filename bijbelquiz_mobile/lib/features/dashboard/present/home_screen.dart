@@ -21,6 +21,7 @@ import '../../quiz/present/widgets/bible_books.dart';
 import '../../quiz/present/widgets/quiz_cover.dart';
 import '../../seasons/data/season_repository.dart';
 import '../../seasons/domain/season.dart';
+import '../../../l10n/tr.dart';
 
 const QuizQuery _homeQuery = QuizQuery(includePremium: true);
 
@@ -139,8 +140,8 @@ class HomeScreen extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'VERDER SPELEN',
+                            Text(
+                              tr.homeContinue.toUpperCase(),
                               style: TextStyle(
                                 fontFamily: AppTheme.sansFontName,
                                 fontWeight: FontWeight.w800,
@@ -168,8 +169,8 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(height: 20),
                 gutter(
                   BqSectionHeader(
-                    title: 'Verder spelen',
-                    actionLabel: 'Alles',
+                    title: tr.homeContinue,
+                    actionLabel: tr.homeAll,
                     onAction: () => context.go('/profile'),
                   ),
                 ),
@@ -211,8 +212,8 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(height: 24),
                 gutter(
                   BqSectionHeader(
-                    title: 'Populaire quizzen',
-                    actionLabel: 'Alles',
+                    title: tr.homePopular,
+                    actionLabel: tr.homeAll,
                     onAction: () {
                       ref
                           .read(libraryCategoryRequestProvider.notifier)
@@ -316,8 +317,8 @@ class _HomeHeader extends StatelessWidget {
             const SizedBox(width: 10),
             Semantics(
               label: p.streak == 1
-                  ? 'Reeks van 1 dag'
-                  : 'Reeks van ${p.streak} dagen',
+                  ? tr.streakOneDay
+                  : tr.streakDays(p.streak),
               excludeSemantics: true,
               child: BqPill.outline(
                 label: '${p.streak}',
@@ -403,10 +404,10 @@ class _DailyQuizCard extends StatelessWidget {
     final count = quiz.questions.isNotEmpty
         ? quiz.questions.length
         : quiz.questionCount;
-    final reference = (quiz.passage?.label ?? quiz.category?.name ?? 'Algemeen')
+    final reference = (quiz.passage?.label ?? quiz.category?.name ?? tr.catGeneral)
         .toUpperCase();
     final meta = [
-      '$count vragen',
+      tr.questionsCountShort(count),
       '${_minutesFor(count)} min',
       if (quiz.xpReward > 0) '+${quiz.xpReward} XP',
     ].join(' · ');
@@ -417,7 +418,7 @@ class _DailyQuizCard extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: 'Quiz van de dag: ${quiz.title}',
+      label: tr.quizOfTheDayLabel(quiz.title),
       child: BqCard(
         radius: 20,
         padding: const EdgeInsets.all(14),
@@ -469,8 +470,8 @@ class _DailyQuizCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const BqPill(
-                        label: 'QUIZ VAN DE DAG',
+                      BqPill(
+                        label: tr.quizOfTheDayKicker,
                         background: AppTheme.goldTint,
                         foreground: AppTheme.goldText,
                         height: 22,
@@ -522,7 +523,7 @@ class _DailyQuizCard extends StatelessWidget {
             Row(
               children: [
                 BqButton(
-                  label: locked ? 'Ontgrendel' : 'Speel nu',
+                  label: locked ? tr.actionUnlock : tr.actionPlayNow,
                   height: 44,
                   fontSize: 15,
                   expand: false,
@@ -547,7 +548,7 @@ String dailyCountdownLabel(Duration remaining) {
       : (remaining.inMilliseconds / Duration.millisecondsPerMinute).ceil();
   final h = minutes ~/ 60;
   final m = minutes % 60;
-  return h > 0 ? '${h}u ${m}m' : '${m}m';
+  return h > 0 ? tr.countdownHm(h, m) : tr.countdownM(m);
 }
 
 /// "Nieuwe quiz over 9u 12m". Counts down to Amsterdam midnight and asks for
@@ -620,7 +621,7 @@ class _DailyCountdownState extends State<_DailyCountdown>
         const SizedBox(width: 5),
         Flexible(
           child: Text(
-            'Nieuwe quiz over ${dailyCountdownLabel(_remaining)}',
+            tr.nextQuizIn(dailyCountdownLabel(_remaining)),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -675,15 +676,23 @@ class _LevelCard extends StatelessWidget {
     final p = profile;
     final atTop = p.nextLevelXp <= p.xp;
     final xpLine = atTop
-        ? '${_formatNumber(p.xp)} XP · hoogste niveau'
-        : '${_formatNumber(p.xp)} / ${_formatNumber(p.nextLevelXp)} XP'
-              ' · nog ${_formatNumber(p.xpToNextLevel)}';
+        ? tr.levelXpTop(_formatNumber(p.xp))
+        : tr.levelXpProgress(
+            _formatNumber(p.xp),
+            _formatNumber(p.nextLevelXp),
+            _formatNumber(p.xpToNextLevel),
+          );
 
     return Semantics(
       container: true,
-      label:
-          'Jouw niveau: niveau ${p.level}, ${p.levelTitle}. '
-          '${atTop ? '${_formatNumber(p.xp)} XP, hoogste niveau' : '${_formatNumber(p.xp)} van ${_formatNumber(p.nextLevelXp)} XP'}',
+      label: atTop
+          ? tr.levelCardA11yTop(p.level, p.levelTitle, _formatNumber(p.xp))
+          : tr.levelCardA11y(
+              p.level,
+              p.levelTitle,
+              _formatNumber(p.xp),
+              _formatNumber(p.nextLevelXp),
+            ),
       excludeSemantics: true,
       child: BqCard(
         radius: 20,
@@ -700,8 +709,8 @@ class _LevelCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'JOUW NIVEAU',
+                      Text(
+                        tr.levelCardKicker,
                         style: TextStyle(
                           fontFamily: AppTheme.sansFontName,
                           fontSize: 11,
@@ -749,7 +758,7 @@ class _LevelCard extends StatelessWidget {
                       width: 18,
                       height: 18,
                     ),
-                    label: p.streak == 1 ? '1 dag reeks' : '${p.streak} dagen',
+                    label: p.streak == 1 ? tr.statStreakOne : tr.statStreakMany(p.streak),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -761,8 +770,8 @@ class _LevelCard extends StatelessWidget {
                       color: AppTheme.lapis,
                     ),
                     label: p.quizzesPlayed == 1
-                        ? '1 quiz'
-                        : '${_formatNumber(p.quizzesPlayed)} quizzen',
+                        ? tr.statQuizOne
+                        : tr.statQuizMany(_formatNumber(p.quizzesPlayed)),
                   ),
                 ),
               ],
@@ -901,9 +910,9 @@ class _EmptyDailyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const BqCard(
+    return BqCard(
       child: Text(
-        'Nieuwe uitdaging verschijnt zodra quizdata geladen is.',
+        tr.homeChallengeLoading,
         style: AppTheme.bodyMuted,
       ),
     );
@@ -921,15 +930,15 @@ class _HomeErrorCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Home kon niet laden', style: AppTheme.bodyStrong),
+          Text(tr.homeLoadFailed, style: AppTheme.bodyStrong),
           const SizedBox(height: 2),
-          const Text(
-            'Controleer je verbinding en probeer het opnieuw.',
+          Text(
+            tr.checkConnectionRetry,
             style: AppTheme.caption,
           ),
           const SizedBox(height: 12),
           BqButton(
-            label: 'Opnieuw proberen',
+            label: tr.actionRetry,
             style: BqButtonStyle.secondary,
             height: 44,
             onPressed: onRetry,
@@ -956,9 +965,9 @@ class _GuestCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
-              BqIconTile(
+              const BqIconTile(
                 size: 42,
                 radius: 12,
                 child: BqIcon(BqIcons.user, size: 22, color: AppTheme.lapis),
@@ -969,7 +978,7 @@ class _GuestCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Speel gratis, zonder account',
+                      tr.homeGuestTitle,
                       style: TextStyle(
                         fontFamily: AppTheme.sansFontName,
                         fontSize: 15,
@@ -978,7 +987,7 @@ class _GuestCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Maak er een aan om je score, punten en reeks te bewaren.',
+                      tr.homeGuestBody,
                       style: AppTheme.caption,
                     ),
                   ],
@@ -988,7 +997,7 @@ class _GuestCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           BqButton(
-            label: 'Voortgang bewaren',
+            label: tr.homeGuestAction,
             style: BqButtonStyle.tint,
             height: 44,
             onPressed: () => context.push('/register'),
@@ -1021,24 +1030,24 @@ class _ContinueCard extends StatelessWidget {
       category: categoryName,
     );
 
-    final label = passage?.book ?? categoryName ?? 'Quiz';
+    final label = passage?.book ?? categoryName ?? tr.wordmarkSecond;
     final total = progress.totalQuestions;
     final score = progress.score;
     final scoreText = total > 0 ? '$score/$total' : null;
     final line = passage != null
         ? [
-            'Hoofdstuk ${passage.chapter}',
+            tr.chapterN(passage.chapter),
             if (scoreText != null) scoreText,
           ].join(' · ')
-        : (scoreText != null ? '$scoreText goed' : 'Gespeeld');
+        : (scoreText != null ? tr.scoreCorrect(scoreText) : tr.played);
     final title = progress.quizTitle.isNotEmpty
         ? progress.quizTitle
-        : (quiz?.title ?? 'Quiz');
+        : (quiz?.title ?? tr.wordmarkSecond);
 
     return Semantics(
       button: true,
       onTap: onTap,
-      label: total > 0 ? '$title, $score van $total goed' : title,
+      label: total > 0 ? tr.scoreA11y(title, score, total) : title,
       excludeSemantics: true,
       child: BqCard(
         radius: 18,
@@ -1160,7 +1169,7 @@ class _SeasonSection extends StatelessWidget {
                   child: BqIcon(BqIcons.book, size: 18, color: AppTheme.lapis),
                 ),
                 title: quiz.title,
-                subtitle: '${quiz.questionCount} vragen',
+                subtitle: tr.questionsCountQuiz(quiz.questionCount),
                 trailing: quiz.isPremium
                     ? SvgPicture.string(BqIcons.crown, width: 18, height: 18)
                     : null,
