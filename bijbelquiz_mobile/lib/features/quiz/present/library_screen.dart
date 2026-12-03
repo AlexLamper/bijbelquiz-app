@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -14,7 +16,6 @@ import 'library_category_request.dart';
 import 'quiz_order.dart';
 import 'widgets/bible_books.dart';
 import 'widgets/quiz_cover.dart';
-import '../../../l10n/tr.dart';
 
 part 'library_books.dart';
 
@@ -29,7 +30,7 @@ BookTint _tintFor(Quiz quiz) => BibleBooks.tintForQuiz(
 
 /// "JOHANNES 6", or the category when the quiz spans several books.
 String _referenceLabel(Quiz quiz) =>
-    (quiz.passage?.label ?? quiz.category?.name ?? tr.catGeneral).toUpperCase();
+    (quiz.passage?.label ?? quiz.category?.name ?? 'Algemeen').toUpperCase();
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -45,6 +46,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   String _selectedCategory = 'all';
   String _selectedDifficulty = 'all';
+
   /// Bible order by default: Genesis 1, 2, 3 ... - the way a reader looks
   /// for a chapter, and the order the website lists them in.
   String _selectedSort = 'bible';
@@ -53,11 +55,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   /// "Nog niet gespeeld": the list without the quizzes this player finished.
   bool _hidePlayed = false;
 
-  static final List<MapEntry<String, String>> _difficultyChips = [
-    MapEntry('all', tr.anyLevel),
-    MapEntry('easy', tr.easy),
-    MapEntry('medium', tr.medium),
-    MapEntry('hard', tr.hard),
+  static const List<MapEntry<String, String>> _difficultyChips = [
+    MapEntry('all', 'Elk niveau'),
+    MapEntry('easy', 'Makkelijk'),
+    MapEntry('medium', 'Gemiddeld'),
+    MapEntry('hard', 'Moeilijk'),
   ];
 
   @override
@@ -211,7 +213,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: AppEmptyState(
                   icon: Icons.error_outline,
-                  title: tr.quizzesLoadFailed,
+                  title: 'Quizzen konden niet laden',
                   description: '$err',
                 ),
               ),
@@ -239,9 +241,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 20),
-                    Padding(
+                    const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 20),
-                      child: Text(tr.navQuizzes, style: AppTheme.displayLarge),
+                      child: Text('Quizzen', style: AppTheme.displayLarge),
                     ),
                     const SizedBox(height: 12),
                     Padding(
@@ -287,7 +289,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
     final listSection = _AllQuizzesSection(
       key: _allQuizzesKey,
-      title: filtering ? tr.results : tr.allQuizzes,
+      title: filtering ? 'Resultaten' : 'Alle quizzen',
       quizzes: listed,
       playedIds: playedIds,
       difficultyChips: _difficultyChips,
@@ -329,12 +331,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: _SectionTitle(
-            title: tr.popular,
-            actionLabel: tr.homeAll,
+            title: 'Populair',
+            actionLabel: 'Alles',
             onAction: _showAllQuizzes,
           ),
         ),
-        _PopularStrip(
+        PopularQuizStrip(
           quizzes: popular,
           playedIds: playedIds,
           onOpen: _openQuiz,
@@ -345,8 +347,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: _SectionTitle(
-            title: tr.byBibleBook,
-            actionLabel: tr.allBooks,
+            title: 'Per bijbelboek',
+            actionLabel: 'Alle boeken',
             onAction: () => context.push('/quizzes/boeken'),
           ),
         ),
@@ -391,7 +393,7 @@ class _SearchField extends StatelessWidget {
         color: AppTheme.ink,
       ),
       decoration: InputDecoration(
-        hintText: tr.searchHint,
+        hintText: 'Zoek een bijbelboek of onderwerp',
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 13),
         prefixIcon: const Padding(
@@ -404,7 +406,7 @@ class _SearchField extends StatelessWidget {
         ),
         suffixIcon: hasText
             ? IconButton(
-                tooltip: tr.clear,
+                tooltip: 'Wissen',
                 onPressed: controller.clear,
                 icon: const BqIcon(
                   BqIcons.close,
@@ -434,7 +436,7 @@ class _CategoryChips extends StatelessWidget {
     return categoriesAsync.when(
       data: (categories) {
         final chipItems = <MapEntry<String, String>>[
-          MapEntry('all', tr.homeAll),
+          const MapEntry('all', 'Alles'),
           ...categories.map((category) => MapEntry(category.id, category.name)),
         ];
 
@@ -581,7 +583,13 @@ class _SectionTitle extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 /// The library's "Populair" strip, for Home: the most played quizzes this
-/// player has not played yet (see [popularPicks]), as horizontal cards.
+/// player has not played yet (see [popularPicks]).
+///
+/// On a phone it is a horizontal strip of generous cards (about 78% of the
+/// width, so the next card peeks in from the edge and the strip reads as
+/// scrollable) that snaps card by card. From [wideBreakpoint] up it is a grid
+/// of four columns, so the picks fill the width in two rows instead of
+/// leaving most of a tablet empty.
 class PopularQuizStrip extends StatelessWidget {
   const PopularQuizStrip({
     super.key,
@@ -596,13 +604,39 @@ class PopularQuizStrip extends StatelessWidget {
   final ValueChanged<Quiz> onOpen;
   final double horizontalPadding;
 
+  /// Width from which the picks are laid out as a grid.
+  static const double wideBreakpoint = 700;
+
   @override
-  Widget build(BuildContext context) => _PopularStrip(
-    quizzes: quizzes,
-    playedIds: playedIds,
-    onOpen: onOpen,
-    horizontalPadding: horizontalPadding,
-  );
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= wideBreakpoint) {
+          return _PopularGrid(
+            quizzes: quizzes,
+            playedIds: playedIds,
+            onOpen: onOpen,
+            horizontalPadding: horizontalPadding,
+          );
+        }
+        return _PopularStrip(
+          quizzes: quizzes,
+          playedIds: playedIds,
+          onOpen: onOpen,
+          horizontalPadding: horizontalPadding,
+          viewportWidth: constraints.maxWidth,
+        );
+      },
+    );
+  }
+}
+
+/// Height of everything under a popular card's cover: paddings, border and the
+/// three text lines at the reader's text size, so a larger font never
+/// overflows the card.
+double _popularTextHeight(BuildContext context) {
+  final s = MediaQuery.textScalerOf(context);
+  return 30 + s.scale(15.5) + s.scale(20) + s.scale(16.5);
 }
 
 class _PopularStrip extends StatelessWidget {
@@ -610,6 +644,7 @@ class _PopularStrip extends StatelessWidget {
     required this.quizzes,
     required this.playedIds,
     required this.onOpen,
+    required this.viewportWidth,
     this.horizontalPadding = 20,
   });
 
@@ -617,26 +652,143 @@ class _PopularStrip extends StatelessWidget {
   final Set<String> playedIds;
   final ValueChanged<Quiz> onOpen;
   final double horizontalPadding;
+  final double viewportWidth;
+
+  static const double _gap = 12;
 
   @override
   Widget build(BuildContext context) {
-    final s = MediaQuery.textScalerOf(context);
-    // Cover + paddings + border, then the three text lines at the reader's
-    // text size, so a larger font never overflows the card.
-    final height = 86 + 30 + s.scale(15.5) + s.scale(20) + s.scale(16.5);
+    final cardWidth = (viewportWidth * 0.78).clamp(220.0, 360.0);
+    final height = cardWidth * 9 / 16 + _popularTextHeight(context);
 
     return SizedBox(
       height: height,
-      child: ListView.separated(
+      child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+        // Snap card by card: every item is a card plus its gap wide.
+        physics: _SnapScrollPhysics(itemExtent: cardWidth + _gap),
         itemCount: quizzes.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
-        itemBuilder: (context, i) => _PopularCard(
-          quiz: quizzes[i],
-          played: playedIds.contains(quizzes[i].id),
-          onTap: () => onOpen(quizzes[i]),
+        itemBuilder: (context, i) => Padding(
+          padding: EdgeInsets.only(right: i == quizzes.length - 1 ? 0 : _gap),
+          child: SizedBox(
+            width: cardWidth,
+            child: _PopularCard(
+              quiz: quizzes[i],
+              played: playedIds.contains(quizzes[i].id),
+              onTap: () => onOpen(quizzes[i]),
+            ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+/// Settles a horizontal list on a multiple of [itemExtent], so the cards line
+/// up with the left padding instead of stopping half way between two.
+class _SnapScrollPhysics extends ScrollPhysics {
+  const _SnapScrollPhysics({required this.itemExtent, super.parent});
+
+  final double itemExtent;
+
+  @override
+  _SnapScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      _SnapScrollPhysics(itemExtent: itemExtent, parent: buildParent(ancestor));
+
+  double _target(ScrollMetrics position, double velocity) {
+    var page = position.pixels / itemExtent;
+    if (velocity < -80) {
+      page = page.floorToDouble();
+    } else if (velocity > 80) {
+      page = page.ceilToDouble();
+    } else {
+      page = page.roundToDouble();
+    }
+    return (page * itemExtent).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+  }
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    // Out of range: let the default physics bring it back.
+    if ((velocity <= 0 && position.pixels <= position.minScrollExtent) ||
+        (velocity >= 0 && position.pixels >= position.maxScrollExtent)) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+    final target = _target(position, velocity);
+    if ((target - position.pixels).abs() < toleranceFor(position).distance) {
+      return null;
+    }
+    return ScrollSpringSimulation(
+      spring,
+      position.pixels,
+      target,
+      velocity,
+      tolerance: toleranceFor(position),
+    );
+  }
+
+  @override
+  bool get allowImplicitScrolling => false;
+}
+
+/// Four columns, two rows for the eight picks.
+class _PopularGrid extends StatelessWidget {
+  const _PopularGrid({
+    required this.quizzes,
+    required this.playedIds,
+    required this.onOpen,
+    required this.horizontalPadding,
+  });
+
+  final List<Quiz> quizzes;
+  final Set<String> playedIds;
+  final ValueChanged<Quiz> onOpen;
+  final double horizontalPadding;
+
+  static const int _columns = 4;
+  static const double _gap = 14;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <List<Quiz>>[
+      for (var i = 0; i < quizzes.length; i += _columns)
+        quizzes.sublist(i, math.min(i + _columns, quizzes.length)),
+    ];
+
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+      child: Column(
+        children: [
+          for (var r = 0; r < rows.length; r++) ...[
+            if (r > 0) const SizedBox(height: _gap),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var c = 0; c < _columns; c++) ...[
+                    if (c > 0) const SizedBox(width: _gap),
+                    Expanded(
+                      child: c < rows[r].length
+                          ? _PopularCard(
+                              quiz: rows[r][c],
+                              played: playedIds.contains(rows[r][c].id),
+                              onTap: () => onOpen(rows[r][c]),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -657,94 +809,87 @@ class _PopularCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tint = _tintFor(quiz);
 
-    return SizedBox(
-      width: 196,
-      child: Semantics(
-        button: true,
+    return Semantics(
+      button: true,
+      onTap: onTap,
+      label: [
+        quiz.title,
+        if (quiz.isPremium) 'Premium',
+        if (played) 'afgerond',
+      ].join(', '),
+      excludeSemantics: true,
+      child: BqCard(
+        padding: EdgeInsets.zero,
         onTap: onTap,
-        label: [
-          quiz.title,
-          if (quiz.isPremium) 'Premium',
-          if (played) 'afgerond',
-        ].join(', '),
-        excludeSemantics: true,
-        child: BqCard(
-          padding: EdgeInsets.zero,
-          onTap: onTap,
-          color: played ? AppTheme.positiveTint : AppTheme.paperRaised,
-          borderColor: played ? _playedBorder : AppTheme.rule,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: 86,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    QuizCover(
-                      imagePath: quiz.imageOrFallback,
-                      thumbnailPath: quiz.thumbnail,
-                      background: tint.background,
-                    ),
-                    if (played) const _PlayedCoverOverlay(checkSize: 34),
-                    if (quiz.isPremium)
-                      const Positioned(left: 8, top: 8, child: _PremiumBadge()),
-                    if (played)
-                      const Positioned(
-                        right: 8,
-                        top: 8,
-                        child: _PlayedPill(),
-                      ),
-                  ],
-                ),
+        color: played ? AppTheme.positiveTint : AppTheme.paperRaised,
+        borderColor: played ? _playedBorder : AppTheme.rule,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  QuizCover(
+                    imagePath: quiz.imageOrFallback,
+                    thumbnailPath: quiz.thumbnail,
+                    background: tint.background,
+                  ),
+                  if (played) const _PlayedCoverOverlay(checkSize: 34),
+                  if (quiz.isPremium)
+                    const Positioned(left: 8, top: 8, child: _PremiumBadge()),
+                  if (played)
+                    const Positioned(right: 8, top: 8, child: _PlayedPill()),
+                ],
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _referenceLabel(quiz),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTheme.sansFontName,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.44,
+                      color: played ? AppTheme.positiveText : tint.foreground,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    quiz.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: played
+                        ? AppTheme.displayBase.copyWith(color: AppTheme.inkSoft)
+                        : AppTheme.displayBase,
+                  ),
+                  const SizedBox(height: 2),
+                  if (played)
+                    const _PlayedMeta(fontSize: 12)
+                  else
                     Text(
-                      _referenceLabel(quiz),
+                      '${quiz.questionCount} vragen · ${_minutesFor(quiz.questionCount)} min',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontFamily: AppTheme.sansFontName,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.44,
-                        color: played ? AppTheme.positiveText : tint.foreground,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.inkMuted,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      quiz.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: played
-                          ? AppTheme.displayBase.copyWith(color: AppTheme.inkSoft)
-                          : AppTheme.displayBase,
-                    ),
-                    const SizedBox(height: 2),
-                    if (played)
-                      const _PlayedMeta(fontSize: 12)
-                    else
-                      Text(
-                        tr.questionsAndMinutes(quiz.questionCount, _minutesFor(quiz.questionCount)),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: AppTheme.sansFontName,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.inkMuted,
-                        ),
-                      ),
-                  ],
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -852,7 +997,7 @@ class _PlayedMeta extends StatelessWidget {
         const SizedBox(width: 4),
         Flexible(
           child: Text(
-            tr.played,
+            'Gespeeld',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -936,7 +1081,7 @@ class _AllQuizzesSection extends StatelessWidget {
             children: [
               if (hidePlayed != null) ...[
                 _Chip(
-                  label: tr.notPlayedYet,
+                  label: 'Nog niet gespeeld',
                   active: hidePlayed!,
                   height: 32,
                   fontSize: 13,
@@ -964,7 +1109,7 @@ class _AllQuizzesSection extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  quizzes.length == 1 ? tr.oneQuiz : tr.quizzesCountList(quizzes.length),
+                  quizzes.length == 1 ? '1 quiz' : '${quizzes.length} quizzen',
                   style: AppTheme.caption,
                 ),
               ),
@@ -974,11 +1119,11 @@ class _AllQuizzesSection extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         if (quizzes.isEmpty)
-          Padding(
+          const Padding(
             padding: EdgeInsets.symmetric(horizontal: 20),
             child: BqCard(
               child: Text(
-                tr.noQuizzesFilters,
+                'Geen quizzen gevonden met de huidige filters.',
                 style: AppTheme.bodyMuted,
               ),
             ),
@@ -1025,19 +1170,19 @@ class _SortSelector extends StatelessWidget {
   final String selectedSort;
   final ValueChanged<String> onChanged;
 
-  static final Map<String, String> _labels = {
-    'bible': tr.sortBibleOrder,
-    'popular': tr.sortMostPopular,
-    'newest': tr.sortNewest,
+  static const Map<String, String> _labels = {
+    'bible': 'Bijbelvolgorde',
+    'popular': 'Meest populair',
+    'newest': 'Nieuwste eerst',
     'title': 'Titel (A-Z)',
-    'short': tr.sortShortest,
+    'short': 'Kortste',
     'reward': 'Hoogste XP',
   };
 
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
-      tooltip: tr.sort,
+      tooltip: 'Sorteren',
       onSelected: onChanged,
       color: AppTheme.paperRaised,
       elevation: 0,
@@ -1118,7 +1263,7 @@ class _QuizRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tint = _tintFor(quiz);
     final meta = [
-      tr.questionsCountQuiz(quiz.questionCount),
+      '${quiz.questionCount} vragen',
       '${_minutesFor(quiz.questionCount)} min',
       _difficultyLabel(quiz),
       if (quiz.xpReward > 0) '${quiz.xpReward} XP',
@@ -1220,10 +1365,10 @@ class _QuizRow extends StatelessWidget {
 String _difficultyLabel(Quiz quiz) {
   switch (quiz.difficultyBucket) {
     case 'easy':
-      return tr.easy;
+      return 'Makkelijk';
     case 'hard':
-      return tr.hard;
+      return 'Moeilijk';
     default:
-      return tr.medium;
+      return 'Gemiddeld';
   }
 }
