@@ -243,7 +243,8 @@ class RevenueCatPurchases implements PurchasesGateway {
     final pkg = offer.handle;
     if (pkg is! Package) return purchasePlan(offer.plan);
     _log('Purchasing ${pkg.identifier} (${pkg.storeProduct.identifier})');
-    return storeCustomerFrom(await Purchases.purchasePackage(pkg));
+    final result = await Purchases.purchasePackage(pkg);
+    return storeCustomerFrom(result.customerInfo);
   });
 
   @override
@@ -263,9 +264,8 @@ class RevenueCatPurchases implements PurchasesGateway {
         'product ${plan.productId} not found',
       );
     }
-    return storeCustomerFrom(
-      await Purchases.purchaseStoreProduct(products.first),
-    );
+    final result = await Purchases.purchaseStoreProduct(products.first);
+    return storeCustomerFrom(result.customerInfo);
   });
 
   @override

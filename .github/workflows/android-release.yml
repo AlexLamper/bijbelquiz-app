@@ -1,0 +1,149 @@
+name: Android Build (signed AAB for Google Play)
+
+# Same flow as BijbelStudie: every push to main that touches the app builds a
+# signed App Bundle and uploads it to Google Play, keyless (GitHub OIDC ->
+# service account via Workload Identity). Production stays a manual step in
+# Play Console. It goes to internal testing and the closed test (alpha).
+#
+# Skips with a warning until the four ANDROID_* secrets exist.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "bijbelquiz_mobile/**"
+      - ".github/workflows/android-release.yml"
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "versionCode - MUST be higher than every AAB ever uploaded to Play. Leave blank to use 100 + run number."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write # keyless Google auth for the Play upload
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  build-android:
+    name: Build signed release AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HAS_SECRETS: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+
+    steps:
+      - name: Check secrets
+        if: env.HAS_SECRETS != 'true'
+        run: echo "::warning::ANDROID_KEYSTORE_BASE64 is not set - skipping the Play upload."
+
+      - name: Checkout repository
+        if: env.HAS_SECRETS == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        if: env.HAS_SECRETS == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Pinned like BijbelStudie: Flutter 3.50 needs AGP 9 - bump together with
+      # android/settings.gradle.kts.
+      - name: Set up Flutter
+        if: env.HAS_SECRETS == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.x"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies and test
+        if: env.HAS_SECRETS == 'true'
+        working-directory: bijbelquiz_mobile
+        run: |
+          flutter pub get
+          flutter test
+
+      - name: Restore upload keystore
+        if: env.HAS_SECRETS == 'true'
+        working-directory: bijbelquiz_mobile/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          printf "%s" "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "storeFile=$RUNNER_TEMP/upload.jks"
+          } > key.properties
+
+      - name: Build signed AAB
+        if: env.HAS_SECRETS == 'true'
+        working-directory: bijbelquiz_mobile
+        run: |
+          BUILD_NAME="$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//' | cut -d'+' -f1)"
+          BUILD_NUMBER="${{ github.event.inputs.build_number }}"
+          if [ -z "$BUILD_NUMBER" ]; then
+            BUILD_NUMBER=$((100 + ${{ github.run_number }}))
+          fi
+          echo "BUILD_NAME=$BUILD_NAME" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          flutter build appbundle --release \
+            --build-name="$BUILD_NAME" \
+            --build-number="$BUILD_NUMBER" \
+            --dart-define=USE_PRODUCTION_API=true
+
+      # Play rejects an AAB signed with any other key, so fail here instead.
+      # The fingerprint is that of android/app/upload_certificate.pem.
+      - name: Verify upload key signature
+        if: env.HAS_SECRETS == 'true'
+        working-directory: bijbelquiz_mobile
+        run: |
+          EXPECTED="B7:16:25:3D:54:F7:5A:6E:97:43:F0:C6:6F:71:7B:78:40:88:22:82"
+          ACTUAL="$(keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab | grep -m1 'SHA1:' | awk '{print $2}')"
+          echo "Signed with SHA-1 $ACTUAL"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "AAB is not signed with the upload key (expected $EXPECTED)"
+            exit 1
+          fi
+
+      - name: Upload AAB artifact
+        if: env.HAS_SECRETS == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bijbelquiz-${{ env.BUILD_NAME }}-${{ env.BUILD_NUMBER }}-aab
+          path: bijbelquiz_mobile/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Authenticate to Google (keyless)
+        if: env.HAS_SECRETS == 'true'
+        id: gauth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/1005113136089/locations/global/workloadIdentityPools/github/providers/bijbelquiz-app
+          service_account: bijbelquiz-play-upload@bijbelstudie-496620.iam.gserviceaccount.com
+
+      - name: Upload to Play
+        if: env.HAS_SECRETS == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJson: ${{ steps.gauth.outputs.credentials_file_path }}
+          packageName: com.bijbelquiz.app
+          releaseFiles: bijbelquiz_mobile/build/app/outputs/bundle/release/app-release.aab
+          tracks: internal,alpha
+          status: completed
+          releaseName: ${{ env.BUILD_NAME }} (${{ env.BUILD_NUMBER }})
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" bijbelquiz_mobile/android/key.properties
