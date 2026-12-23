@@ -108,7 +108,7 @@ jobs:
         if: env.HAS_SECRETS == 'true'
         working-directory: bijbelquiz_mobile
         run: |
-          EXPECTED="B7:16:25:3D:54:F7:5A:6E:97:43:F0:C6:6F:71:7B:78:40:88:22:82"
+          EXPECTED="17:52:9E:89:56:07:6F:40:7B:E7:9C:CC:71:BB:31:B3:39:A3:EE:99"
           ACTUAL="$(keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab | grep -m1 'SHA1:' | awk '{print $2}')"
           echo "Signed with SHA-1 $ACTUAL"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
