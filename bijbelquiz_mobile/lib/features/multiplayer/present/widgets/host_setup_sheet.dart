@@ -8,14 +8,12 @@ import '../../../quiz/data/quiz_repository.dart';
 import '../../../quiz/domain/quiz.dart';
 import '../../../quiz/present/quiz_order.dart';
 import '../../domain/multiplayer_models.dart';
+import '../../domain/quiz_search.dart';
 import 'mp_ui.dart';
 
-/// Premium quizzes are excluded from the multiplayer picker: a host must not
-/// be able to route a whole room past the premium-quiz gate.
-const QuizQuery multiplayerQuizQuery = QuizQuery(
-  limit: 25,
-  includePremium: false,
-);
+/// The whole catalogue, without a limit: every quiz can be played together,
+/// and the search field is what makes the long list usable.
+const QuizQuery multiplayerQuizQuery = QuizQuery();
 
 /// Room sizes offered, matching `PLAYER_OPTIONS` on the website. The last rung
 /// is replaced by whatever ceiling the server reports for Premium.
@@ -118,6 +116,35 @@ class _HostSetupSheetState extends ConsumerState<_HostSetupSheet> {
   Quiz? _quiz;
   bool _onOptions = false;
 
+  final TextEditingController _searchController = TextEditingController();
+
+  /// The catalogue in Bible order, kept so typing does not sort it again.
+  List<Quiz>? _catalogue;
+  List<Quiz> _ordered = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Bible order, chapters as numbers, like the library - with the quiz the
+  /// host came in with on top, so it is not lost among the others.
+  List<Quiz> _inOrder(List<Quiz> catalogue) {
+    if (identical(catalogue, _catalogue)) return _ordered;
+    _catalogue = catalogue;
+    final sorted = sortedInBibleOrder(catalogue);
+    final picked = sorted.indexWhere((q) => q.id == widget.initialQuizId);
+    if (picked > 0) sorted.insert(0, sorted.removeAt(picked));
+    return _ordered = sorted;
+  }
+
   void _pickQuiz(Quiz quiz) {
     if (!widget.showOptions) {
       Navigator.of(context).pop(
@@ -130,6 +157,7 @@ class _HostSetupSheetState extends ConsumerState<_HostSetupSheet> {
       );
       return;
     }
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _quizId = quiz.id;
       _quiz = quiz;
@@ -155,8 +183,12 @@ class _HostSetupSheetState extends ConsumerState<_HostSetupSheet> {
   Widget build(BuildContext context) {
     final maxHeight = MediaQuery.sizeOf(context).height * 0.88;
 
-    return ConstrainedBox(
+    return Container(
+      // The quiz step keeps its height while searching and moves its list
+      // above the keyboard; the options step is as tall as its content.
+      height: _onOptions ? null : maxHeight,
       constraints: BoxConstraints(maxHeight: maxHeight),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -206,7 +238,15 @@ class _HostSetupSheetState extends ConsumerState<_HostSetupSheet> {
               ],
             ),
           ),
-          Flexible(child: _onOptions ? _buildOptions() : _buildQuizList()),
+          if (_onOptions)
+            Flexible(child: _buildOptions())
+          else ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: _QuizSearchField(controller: _searchController),
+            ),
+            Expanded(child: _buildQuizList()),
+          ],
           if (_onOptions)
             Container(
               decoration: const BoxDecoration(
@@ -237,14 +277,22 @@ class _HostSetupSheetState extends ConsumerState<_HostSetupSheet> {
     final quizzesAsync = ref.watch(quizzesProvider(multiplayerQuizQuery));
 
     return quizzesAsync.when(
+      // A catalogue refreshing behind the list must not blank it mid-search.
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
       data: (catalogue) {
-        // Bible order, chapters as numbers, like the library.
-        final quizzes = sortedInBibleOrder(catalogue);
+        final quizzes = searchQuizzes(
+          _inOrder(catalogue),
+          _searchController.text,
+        );
         if (quizzes.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.fromLTRB(20, 8, 20, 32),
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             child: Text(
-              'Geen quizzen gevonden om een kamer te starten.',
+              catalogue.isEmpty
+                  ? 'Geen quizzen gevonden om een kamer te starten.'
+                  : 'Geen quiz gevonden voor "${_searchController.text.trim()}". '
+                        'Zoek bijvoorbeeld op "Johannes 3".',
               style: AppTheme.bodyMuted,
             ),
           );
@@ -253,7 +301,9 @@ class _HostSetupSheetState extends ConsumerState<_HostSetupSheet> {
         return SafeArea(
           top: false,
           child: ListView.separated(
-            shrinkWrap: true,
+            // A new search starts at the top of its results.
+            key: ValueKey(_searchController.text.trim()),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             itemCount: quizzes.length,
             separatorBuilder: (_, _) =>
@@ -469,6 +519,52 @@ String _quizSubtitle(Quiz quiz) {
       '${difficulty[0].toUpperCase()}${difficulty.substring(1).toLowerCase()}',
   ];
   return parts.join(' · ');
+}
+
+class _QuizSearchField extends StatelessWidget {
+  const _QuizSearchField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      autocorrect: false,
+      textInputAction: TextInputAction.search,
+      cursorColor: AppTheme.lapis,
+      style: const TextStyle(
+        fontFamily: AppTheme.sansFontName,
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: AppTheme.ink,
+      ),
+      decoration: InputDecoration(
+        hintText: 'Zoek een quiz, bijv. Johannes 3',
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 13),
+        prefixIcon: const Padding(
+          padding: EdgeInsets.only(left: 14, right: 10),
+          child: BqIcon(BqIcons.search, size: 20, color: AppTheme.inkFaint),
+        ),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 44,
+          minHeight: 44,
+        ),
+        suffixIcon: controller.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Wissen',
+                onPressed: controller.clear,
+                icon: const BqIcon(
+                  BqIcons.close,
+                  size: 16,
+                  color: AppTheme.inkMuted,
+                ),
+              ),
+      ),
+    );
+  }
 }
 
 class _QuizPickRow extends StatelessWidget {
